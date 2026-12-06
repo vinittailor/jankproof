@@ -1,0 +1,5 @@
+name: jankproof
+issueTracker: https://github.com/vinittailor/jankproof/issues
+version: 0.0.1
+materialIconCodePoint: '0xe9e4'
+requiresConnection: true

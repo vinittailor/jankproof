@@ -1,0 +1,11 @@
+# Pub workspace root: one `flutter pub get` here sets up every package.
+name: jankproof_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+workspace:
+  - packages/jankproof
+  - packages/jankproof_devtools
+  - example

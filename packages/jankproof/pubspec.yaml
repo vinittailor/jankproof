@@ -1,0 +1,32 @@
+name: jankproof
+description: >-
+  Find Flutter jank, see why it happens in plain English, and prove your fix
+  worked by replaying the same interaction before and after. A DevTools tab.
+version: 0.0.1
+homepage: https://github.com/vinittailor/jankproof
+repository: https://github.com/vinittailor/jankproof
+issue_tracker: https://github.com/vinittailor/jankproof/issues
+publish_to: none # Remove before the first release (see docs/ROADMAP.md, Phase 2).
+topics:
+  - performance
+  - devtools
+  - jank
+  - profiling
+  - testing
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:

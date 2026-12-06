@@ -1,0 +1,15 @@
+# Dart / Flutter tooling
+.dart_tool/
+.flutter-plugins-dependencies
+coverage/
+*.iml
+.idea/
+.DS_Store
+
+# Build output of the apps (NOT the shipped tab).
+/example/build/
+/packages/jankproof_devtools/build/
+/packages/jankproof/build/
+
+# Keep this: the compiled DevTools tab ships inside the published package.
+!/packages/jankproof/extension/devtools/build/

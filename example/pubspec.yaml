@@ -1,0 +1,24 @@
+name: jankproof_example
+description: Demo app with deliberately janky screens, used to test JankProof and to show it in the README and promo video.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # Zero-config mode: a dev dependency is enough for DevTools to show the tab.
+  jankproof:
+    path: ../packages/jankproof
+
+flutter:
+  uses-material-design: true
