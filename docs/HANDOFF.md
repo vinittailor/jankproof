@@ -4,17 +4,17 @@
 
 ## 1. Status
 
-- **Phase 1 (real repo) DONE 2026-12-06; next is Phase 2** (`docs/ROADMAP.md`). Phase 0 (feasibility spike) is done; results in `docs/SPIKE_RESULTS.md`, prototype code in `C:\Vicky\Projects\perf_replay_spike\` (reference only).
+- **Phase 2 in progress** (`docs/ROADMAP.md`). Phase 1 (real repo) done 2026-12-06. Phase 2 item 1, the engine, done 2026-12-06. Phase 0 (feasibility spike) is done; results in `docs/SPIKE_RESULTS.md`, prototype code in `C:\Vicky\Projects\perf_replay_spike\` (reference only).
 - Name: **JankProof** (`jankproof`), chosen 2026-12-06 (see DECISIONS). The real-phone test still happens just before publishing.
 - Repo `C:\Vicky\Projects\JankProof\` created 2026-12-06: pub workspace with `packages/jankproof` (published package, placeholder API), `packages/jankproof_devtools` (placeholder DevTools tab that shows the connection state), `example/` (plain list app). `flutter pub get` and analysis are clean; the tab builds, is copied into the package, and `devtools_extensions validate` passes.
-- **Git:** local repo initialised, nothing committed. The user creates `github.com/vinittailor/jankproof`, then commits and pushes (commands in the session that created the repo; see also AGENTS.md section 7).
+- **Git:** pushed to `github.com/vinittailor/jankproof` (first commit `a05e70e`, Phase 1). The engine package is not committed yet.
 
 ## 2. Next tasks, in order
 
 1. ~~Phase 1 exit test~~ **Passed 2026-12-06:** the jankproof tab appears in DevTools for `example/` and says "Connected". Cosmetic: the tab shows a grid icon, not the intended "speed" icon; `materialIconCodePoint` `0xe9e4` needs a code point DevTools knows (fix in Phase 2).
-2. User: create the GitHub repo and push the first commit.
-3. **Phase 2 starts:** the plain-Dart engine (`packages/jankproof_devtools/lib/src/engine/` or a separate pure-Dart package) with unit tests: statistics, paired comparison, automatic warm-up, outlier flags, replay check, rules R1–R6, verdict wording.
-4. App-side package (`packages/jankproof/lib/`): frame timings, NavigatorObserver, record/replay with wait-until-ready, leak tracking, stripped from release builds.
+2. ~~Create the GitHub repo and push~~ Done 2026-12-06.
+3. ~~Engine~~ **Done 2026-12-06:** `packages/jankproof_engine` (pure Dart, no Flutter): statistics, paired comparison with a sign test, warm-up, outlier pairs, replay check, rules R1 to R6 plus environment checks E1 to E3, verdict wording. 53 unit tests pass (`dart test` in that folder). `dart run tool/sample_verdicts.dart` prints sample wording for review. Thresholds and why: DECISIONS 2026-12-06 "Engine".
+4. **Next:** app-side package (`packages/jankproof/lib/`): frame timings, NavigatorObserver, record/replay with wait-until-ready, leak tracking, stripped from release builds.
 5. DevTools tab: Live, Findings (layer test), Prove.
 6. Example app with deliberately janky screens; README; pub.dev checks.
 7. **Last, just before publishing (owner's decision 2026-12-06):** test on a real Android phone (raster/GPU jank). Re-check `jankproof` is still free on pub.dev. Optional: buy `jankproof.dev`.

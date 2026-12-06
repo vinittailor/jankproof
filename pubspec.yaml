@@ -8,4 +8,5 @@ environment:
 workspace:
   - packages/jankproof
   - packages/jankproof_devtools
+  - packages/jankproof_engine
   - example

@@ -36,8 +36,8 @@ Throwaway prototype in `C:\Vicky\Projects\perf_replay_spike\` (results moved to 
 
 **Exit test:** the empty extension tab shows up in DevTools for the example app. **Passed 2026-12-06** (owner confirmed: "jankproof" tab, "Connected to your app").
 
-### Phase 2: v0.1 on pub.dev (the first public release) (NEXT)
-1. Plain-Dart engine with unit tests: statistics, paired comparison, automatic warm-up, outlier flags, replay check, rules R1–R6, verdict wording.
+### Phase 2: v0.1 on pub.dev (the first public release) (IN PROGRESS)
+1. [x] Plain-Dart engine with unit tests: statistics, paired comparison, automatic warm-up, outlier flags, replay check, rules R1–R6, verdict wording. Done 2026-12-06 in `packages/jankproof_engine` (53 tests).
 2. App-side package: frame timings, `NavigatorObserver`, record/replay, leak tracking via `FlutterMemoryAllocations`, all stripped in release builds.
 3. DevTools tab: **Live** view, **Findings** view (including the layer test), **Prove** view.
 4. Debug-mode guard, refresh-rate budget, hot-restart handling, emulator warning, "app not visible / no frames" error.

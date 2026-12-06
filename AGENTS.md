@@ -16,6 +16,7 @@ Standing rules for every AI session on this repo. JankProof is a Flutter DevTool
 | :--- | :--- |
 | `pubspec.yaml` | Pub workspace root. Run `flutter pub get` here only. |
 | `packages/jankproof/` | Published package. App-side code in `lib/`. The compiled DevTools tab lives in `extension/devtools/build/` and **must** be committed and published. |
+| `packages/jankproof_engine/` | Pure-Dart engine (no Flutter imports): statistics, paired before/after comparison, warm-up, replay check, rules R1 to R6, environment checks, verdict wording. Test with `dart test`. All maths and wording live here, never in the UI. |
 | `packages/jankproof_devtools/` | Source of the DevTools tab (Flutter web, `devtools_extensions`). Never published on its own. |
 | `example/` | Demo app with deliberately janky screens; depends on `jankproof` as a dev dependency (zero-config mode). |
 | `docs/` | HANDOFF, ROADMAP, CONTEXT, DECISIONS, SPIKE_RESULTS. |
@@ -42,6 +43,8 @@ Standing rules for every AI session on this repo. JankProof is a Flutter DevTool
 
 ```
 flutter pub get                                   # repo root
+cd packages/jankproof_engine; dart test           # engine tests
+dart run tool/sample_verdicts.dart                # print sample verdict wording
 cd packages/jankproof_devtools
 dart run devtools_extensions build_and_copy --source=. --dest=../jankproof/extension/devtools
 dart run devtools_extensions validate --package=../jankproof

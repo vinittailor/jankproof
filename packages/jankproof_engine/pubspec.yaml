@@ -1,0 +1,13 @@
+name: jankproof_engine
+description: The JankProof measuring engine in plain Dart (no Flutter). Statistics, paired before/after comparison, warm-up, outliers, replay check, findings rules and verdict wording. Shared by the DevTools tab and, later, the CLI and MCP tool.
+publish_to: none # Decide before the CLI ships; the DevTools tab compiles it in.
+version: 0.0.1
+
+environment:
+  sdk: ^3.11.0
+
+resolution: workspace
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

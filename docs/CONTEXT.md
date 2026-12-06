@@ -1,6 +1,6 @@
 # Project context: JankProof
 
-*Last updated: 2026-12-05. Full state of the project. HANDOFF has the short version; DECISIONS has the reasons.*
+*Last updated: 2026-12-06. Full state of the project. HANDOFF has the short version; DECISIONS has the reasons.*
 
 ## 1. One-line pitch
 
@@ -41,7 +41,8 @@ Pub workspace monorepo:
 JankProof/
   packages/jankproof/            published; app-side hooks in lib/ (stripped in release via kReleaseMode)
     extension/devtools/          config.yaml + compiled web build (devtools_extensions build_and_copy)
-  packages/jankproof_devtools/   Flutter Web DevTools UI; rules + statistics engine in plain Dart
+  packages/jankproof_devtools/   Flutter Web DevTools UI
+  packages/jankproof_engine/     rules + statistics engine in pure Dart (no Flutter); shared by the tab, later CLI and MCP
   example/                       demo app with deliberately bad screens (test target and promo video source)
 ```
 - **Zero-config mode** (`dev_dependencies`): `Flutter.Frame` events over the VM service give frame timings with no code changes.
