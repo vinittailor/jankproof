@@ -1,0 +1,3 @@
+# The compiled DevTools tab is generated: collapse it in pull request diffs
+# and leave it out of GitHub's language statistics.
+packages/jankproof/extension/devtools/build/** linguist-generated=true -diff

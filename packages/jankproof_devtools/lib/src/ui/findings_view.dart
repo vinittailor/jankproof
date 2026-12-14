@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:jankproof_engine/jankproof_engine.dart';
+import 'package:jankproof_mcp/engine.dart';
 
 import '../live_controller.dart';
 

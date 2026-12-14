@@ -1,7 +1,4 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
-import 'package:jankproof_engine/jankproof_engine.dart';
 
 import 'link.dart';
 
@@ -58,7 +55,7 @@ class ProveController extends ChangeNotifier {
   /// Things to know about the run as a whole.
   final List<String> warnings = [];
 
-  bool _cancel = false;
+  ProveSession? _session;
 
   /// Why Prove can't run on this app, or null when it can.
   String? get blockedReason {
@@ -96,7 +93,7 @@ class ProveController extends ChangeNotifier {
   }
 
   void cancel() {
-    _cancel = true;
+    _session?.cancel();
     progressText = 'Stopping after this replay...';
     notifyListeners();
   }
@@ -104,106 +101,36 @@ class ProveController extends ChangeNotifier {
   Future<void> prove() async {
     final rec = recording;
     if (rec == null || running) return;
-    _cancel = false;
     results = null;
     warnings.clear();
+    final session = _session = ProveSession(
+      link,
+      pairs: pairs,
+      warmup: warmup,
+      budget: budgetOf,
+    );
     onBusy?.call(true);
     try {
       await _guard(() async {
-        await _warmUp(rec);
-        if (_cancel) return _cancelled();
-        final before = <ReplayFrames>[], after = <ReplayFrames>[];
-        var afterReads = 0;
-        phase = ProvePhase.measuring;
-        final policy = ProvePolicy(minPairs: math.min(pairs, 6));
-        // Pairs the replay check throws out (the screen dropped to 60 Hz,
-        // the window was hidden) are replaced, up to half as many again.
-        final maxPairs = pairs + (pairs + 1) ~/ 2;
-        var target = pairs;
-        Map<String, ProveResult> compared;
-        while (true) {
-          while (before.length < target) {
-            final i = before.length;
-            for (final side in const ['before', 'after']) {
-              if (_cancel) return _cancelled();
-              _progress(
-                'Pair ${i + 1} of $target: replaying "$side"',
-                (i * 2 + (side == 'after' ? 1 : 0)) / (target * 2),
-              );
-              final r = await link.replay(rec, side: side);
-              if (side == 'before') {
-                before.add(r.replayFrames);
-              } else {
-                after.add(r.replayFrames);
-                afterReads += r.isAfterReads;
-              }
-            }
-          }
-          compared = proveEachScreen(
-            recording: rec.trace,
-            before: before,
-            after: after,
-            budget: budgetOf(),
-            policy: policy,
-          );
-          final whole = compared['']!;
-          final blocking = whole.issues.any((i) => i.problem.blocking);
-          final usable = before.length - whole.pairsDropped;
-          if (blocking || usable >= pairs || before.length >= maxPairs) break;
-          target = math.min(maxPairs, before.length + pairs - usable);
-        }
-        final dropped = compared['']!.pairsDropped;
-        if (dropped > 0 && before.length > pairs) {
-          warnings.add(
-            'The replay check threw out $dropped '
-            '${dropped == 1 ? 'pair' : 'pairs'} (see the notes), so '
-            'JankProof ran ${before.length} pairs instead of $pairs.',
-          );
-        }
-        if (afterReads == 0) {
-          warnings.add(
-            'Your app never read JankProof.isAfter during the "after" '
-            'replays, so both sides ran the same code. Put the new code '
-            'behind JankProof.isAfter on the screens in this scenario.',
-          );
-        }
-        results = compared;
+        phase = ProvePhase.warmingUp;
+        final outcome = await session.run(
+          rec,
+          onProgress: (text, value, stage) {
+            phase = stage == ProveStage.warmingUp
+                ? ProvePhase.warmingUp
+                : ProvePhase.measuring;
+            _progress(text, value);
+          },
+        );
+        if (outcome == null) return _cancelled();
+        warnings.addAll(outcome.warnings);
+        results = outcome.results;
         phase = ProvePhase.done;
         _progress('Done', 1);
       });
     } finally {
+      _session = null;
       onBusy?.call(false);
-    }
-  }
-
-  /// Replays both sides until each settles (two runs in a row agree), so
-  /// cold caches and first-run compilation don't skew the first pairs.
-  Future<void> _warmUp(AppRecording rec) async {
-    phase = ProvePhase.warmingUp;
-    final history = {'before': <double>[], 'after': <double>[]};
-    var run = 0;
-    while (!_cancel) {
-      final states = {
-        for (final e in history.entries) e.key: warmup.check(e.value),
-      };
-      if (states.values.every((s) => s.done)) {
-        if (states.values.any((s) => s == WarmupState.gaveUp)) {
-          warnings.add(
-            "Warm-up runs kept changing, so the app or machine wasn't "
-            'steady (phones often speed up or slow down their processor '
-            'as they warm). Close other apps, keep the app on screen and '
-            'let the device rest a minute, then prove again for a firmer '
-            'answer.',
-          );
-        }
-        return;
-      }
-      final side = run.isEven ? 'before' : 'after';
-      run++;
-      _progress('Warming up: run $run ("$side")', 0);
-      final r = await link.replay(rec, side: side);
-      final m = RunMetrics.fromFrames(r.frames, budgetOf());
-      history[side]!.add(m.p90Ui > m.p90Raster ? m.p90Ui : m.p90Raster);
     }
   }
 

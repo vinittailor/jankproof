@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jankproof_devtools/src/ui/frame_chart.dart';
-import 'package:jankproof_engine/jankproof_engine.dart';
+import 'package:jankproof_mcp/engine.dart';
 
 void main() {
   const budget = FrameBudget.fromRefreshRate(60);

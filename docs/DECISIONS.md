@@ -138,3 +138,21 @@ The plugin already bundles copies of the Dart skills, so `dart-lang/skills` is n
 - **Chart axis scales to the slowest frame on screen** (rounded up to a grid line). The old cap at 4x the budget cut a 72.9 ms frame off at 66 ms.
 - **Tab icon fixed:** `0xe9e4` is `grid_on_sharp` (hence the grid); now `0xf07ce`, `Icons.troubleshoot` (owner tried `Icons.verified` 0xe699 first) (the speed icon looked like the CPU Profiler's gauge and drew smaller).
 - **Supported refresh rates aren't shown:** Flutter gives an app only its current rate (`Display.refreshRate`). Listing every mode needs Android code (`Display.getSupportedModes`), which would make `jankproof` a plugin with native code in release builds. The budget menu explains this and gives the adb command instead.
+
+## 2026-12-14: AI assistant tool (MCP)
+
+- **An MCP server, `jankproof_mcp`,** so an assistant can record, find slow code and run Prove itself. MCP works with Claude Code, Cursor, VS Code Copilot and others without per-tool integrations. The same tools run as a CLI for assistants without MCP.
+- **Hand-written stdio JSON-RPC** (initialize, ping, tools/list, tools/call, progress, cancel) instead of an MCP SDK: about 200 lines, no extra dependency to keep up to date.
+- **The VM link and Prove loop moved into the engine** (`package:jankproof_engine/vm.dart`, `ProveSession`), so the DevTools tab and the MCP server give the same verdict from the same code. The engine now depends on `vm_service` (pure Dart). The main `jankproof_engine.dart` library still has no dependencies.
+- **Separate package, not part of `jankproof`:** apps add it as a dev dependency only when they use an assistant, so `jankproof` keeps depending only on Flutter. Publishing then means three packages (`jankproof`, `jankproof_engine`, `jankproof_mcp`); owner to confirm before release.
+- **The recording is a file in the app folder** (`.jankproof/recording.json`): an assistant can reuse it across restarts and sessions; the user records once.
+- **The assistant is told to keep the old code behind `JankProof.isAfter` and to report only what Prove measured** (server instructions and tool texts), so it can't claim a speed-up the numbers don't show.
+
+## 2026-12-14: Two published packages, open source, professional repo
+
+- **Owner chose: two packages on pub.dev, open source (MIT).** `jankproof` (app side and the compiled tab; depends only on Flutter) and `jankproof_mcp` (engine, VM link, MCP server and CLI; pure Dart). The engine moved into `jankproof_mcp` instead of being a third package: nobody needs it on its own, and pub.dev requires a published package's dependencies to be published too. The tab keeps one source of truth by compiling `package:jankproof_mcp/engine.dart` and `vm.dart` in.
+- **Pub.dev only takes source**, so the packages are readable; the GitHub repo's visibility is a separate choice. Considered and rejected: a closed, compiled MCP binary (three platform builds per release, and developers trust readable code more in a tool that connects to their app).
+- **Version 0.1.0** for the first release of both.
+- **Repo run like Flutter's:** CI on every push and pull request (format, analyze with fatal infos, tests on three OSes, extension validation and rebuild, publish dry run), Flutter pinned to 3.41.1 in CI, code owners plus branch rules, publishing only from tags through GitHub's OIDC token with an approval step (no pub.dev password in CI), Dependabot, templates, a security policy with private reporting.
+- **`.pubignore` in `packages/jankproof`** drops the tab's debug symbols and source maps (never loaded) and repeats that folder's `.gitignore` rules, because pub reads only one of the two.
+- **Code of conduct contact:** the maintainer's GitHub profile, not an email; add an email later if the owner wants one.

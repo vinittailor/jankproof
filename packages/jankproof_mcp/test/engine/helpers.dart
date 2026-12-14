@@ -1,4 +1,4 @@
-import 'package:jankproof_engine/jankproof_engine.dart';
+import 'package:jankproof_mcp/engine.dart';
 
 const budget120 = FrameBudget.fromRefreshRate(120);
 

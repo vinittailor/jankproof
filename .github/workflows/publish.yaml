@@ -1,0 +1,55 @@
+# Publishes to pub.dev when a release tag is pushed, without a password:
+# pub.dev trusts this workflow through GitHub's OIDC token.
+#
+#   jankproof-v0.1.0      publishes packages/jankproof
+#   jankproof_mcp-v0.1.0  publishes packages/jankproof_mcp
+#
+# One-time setup is in docs/RELEASING.md. The "pub.dev" environment can
+# require a maintainer's approval before the job runs.
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'jankproof-v[0-9]+.[0-9]+.[0-9]+*'
+      - 'jankproof_mcp-v[0-9]+.[0-9]+.[0-9]+*'
+
+jobs:
+  publish:
+    name: Publish ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    permissions:
+      contents: read
+      id-token: write # pub.dev checks this token
+    steps:
+      - uses: actions/checkout@v4
+      # Sets up the pub.dev credentials from the OIDC token.
+      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.1
+          channel: stable
+      - name: Find the package and check the version
+        id: pkg
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          name="${tag%-v*}"
+          version="${tag##*-v}"
+          dir="packages/$name"
+          if [ ! -f "$dir/pubspec.yaml" ]; then
+            echo "::error::No package folder $dir for tag $tag"; exit 1
+          fi
+          actual="$(grep -E '^version:' "$dir/pubspec.yaml" | awk '{print $2}')"
+          if [ "$actual" != "$version" ]; then
+            echo "::error::Tag says $version but $dir/pubspec.yaml says $actual"; exit 1
+          fi
+          if ! grep -q "^## $version" "$dir/CHANGELOG.md"; then
+            echo "::error::$dir/CHANGELOG.md has no '## $version' entry"; exit 1
+          fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+      - run: flutter pub get
+      - name: Publish
+        working-directory: ${{ steps.pkg.outputs.dir }}
+        run: flutter pub publish --force

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:jankproof_engine/jankproof_engine.dart';
 
 import '../link.dart';
 import '../live_controller.dart';

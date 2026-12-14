@@ -13,3 +13,6 @@ coverage/
 
 # Keep this: the compiled DevTools tab ships inside the published package.
 !/packages/jankproof/extension/devtools/build/
+
+# Saved JankProof recordings (device-specific)
+/example/.jankproof/

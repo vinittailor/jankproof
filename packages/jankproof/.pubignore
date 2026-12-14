@@ -1,0 +1,29 @@
+# Not published to pub.dev. (Pub reads this file instead of a .gitignore
+# in this folder; the repository's root .gitignore still applies.)
+
+# Debug symbols and source maps of the compiled DevTools tab: only used to
+# decode crash stack traces, never loaded by DevTools.
+*.js.symbols
+*.map
+
+# The same as this folder's .gitignore (pub reads only one of the two).
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+migrate_working_dir/
+*.iml
+*.ipr
+*.iws
+.idea/
+/pubspec.lock
+**/doc/api/
+.dart_tool/
+.flutter-plugins-dependencies
+/build/
+/coverage/

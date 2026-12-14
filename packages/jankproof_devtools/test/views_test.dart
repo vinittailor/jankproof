@@ -4,7 +4,6 @@ import 'package:jankproof_devtools/src/live_controller.dart';
 import 'package:jankproof_devtools/src/prove_controller.dart';
 import 'package:jankproof_devtools/src/link.dart';
 import 'package:jankproof_devtools/src/ui/tabs.dart';
-import 'package:jankproof_engine/jankproof_engine.dart';
 
 import 'fake_link.dart';
 

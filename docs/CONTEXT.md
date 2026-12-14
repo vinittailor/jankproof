@@ -42,7 +42,7 @@ JankProof/
   packages/jankproof/            published; app-side hooks in lib/ (stripped in release via kReleaseMode)
     extension/devtools/          config.yaml + compiled web build (devtools_extensions build_and_copy)
   packages/jankproof_devtools/   Flutter Web DevTools UI
-  packages/jankproof_engine/     rules + statistics engine in pure Dart (no Flutter); shared by the tab, later CLI and MCP
+  packages/jankproof_mcp/        published: engine (rules, statistics, verdicts) + VM link + MCP server/CLI, pure Dart; the tab compiles the engine in
   example/                       demo app with deliberately bad screens (test target and promo video source)
 ```
 - **Zero-config mode** (`dev_dependencies`): `Flutter.Frame` events over the VM service give frame timings with no code changes.

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:jankproof_engine/jankproof_engine.dart';
 
 import 'link.dart';
 

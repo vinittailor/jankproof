@@ -1,27 +1,64 @@
 # JankProof
 
-Find jank in your Flutter app, see why it happens in plain English, and prove your fix worked by replaying the same interaction before and after. A Flutter DevTools extension.
+[![CI](https://github.com/vinittailor/jankproof/actions/workflows/ci.yaml/badge.svg)](https://github.com/vinittailor/jankproof/actions/workflows/ci.yaml)
+[![jankproof on pub.dev](https://img.shields.io/pub/v/jankproof.svg?label=jankproof)](https://pub.dev/packages/jankproof)
+[![jankproof_mcp on pub.dev](https://img.shields.io/pub/v/jankproof_mcp.svg?label=jankproof_mcp)](https://pub.dev/packages/jankproof_mcp)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status: in development.** Not on pub.dev yet.
+Find jank in your Flutter app, see which code causes it, and prove your fix worked by replaying the same interaction before and after.
 
-## Repository layout
+**Record, fix, prove.** You record an interaction once (scroll the feed, open a screen). JankProof replays it with your old code and your new code, alternating in pairs, checks that every replay did the same thing, and tells you per screen whether the change is faster:
+
+> Frames are 46% faster (p90 UI time from 11.86 ms to 6.85 ms). Based on 10 before/after pairs: 10 faster, 0 slower.
+
+## Packages
+
+| Package | For | |
+| :--- | :--- | :--- |
+| [`jankproof`](packages/jankproof) | Your app and Flutter DevTools: live frame chart, the code behind each slow frame, plain-English findings, and Prove. | [pub.dev](https://pub.dev/packages/jankproof) |
+| [`jankproof_mcp`](packages/jankproof_mcp) | AI coding assistants (Claude Code, Cursor, VS Code Copilot, any MCP client): the same steps as tools, so an assistant can find slow code, change it and prove the result. | [pub.dev](https://pub.dev/packages/jankproof_mcp) |
+
+## Quick start
+
+```yaml
+dependencies:
+  jankproof: ^0.1.0
+```
+
+```dart
+void main() => runApp(JankProof.wrap(const MyApp()));
+
+MaterialApp(navigatorObservers: [JankProof.observer()], ...);
+```
+
+```
+flutter run --profile
+```
+
+Open the DevTools link that `flutter run` prints and select the **jankproof** tab. The [package README](packages/jankproof/README.md) covers Prove and `JankProof.isAfter`.
+
+## How it measures
+
+- Frame times come from Flutter's own `FrameTiming` in profile mode. Debug-mode timings are not used for verdicts.
+- Before/after runs are **paired and alternated** (A B A B), so a phone warming up or a background task affects both sides equally. The verdict uses the median paired change and how many pairs agree, with a sign test.
+- Every replay is checked against the recording: same screens opened, no touch before the screen finished loading, a steady display rate. Pairs that fail are replaced or the comparison is refused.
+- "Where in your code" comes from the Dart VM's CPU samples taken during the selected frame.
+- Release builds contain no JankProof code.
+
+## Repository
 
 | Path | What it is |
 | :--- | :--- |
-| `packages/jankproof/` | The package published to pub.dev. App-side code in `lib/`, the compiled DevTools tab in `extension/devtools/`. |
-| `packages/jankproof_devtools/` | Source of the DevTools tab (Flutter web). Built into the package above. |
-| `example/` | Demo app with deliberately janky screens. |
-| `docs/` | Roadmap, decisions, project state. |
+| `packages/jankproof/` | Published. App-side code, plus the compiled DevTools tab. |
+| `packages/jankproof_mcp/` | Published. Engine, VM link, MCP server and command line. |
+| `packages/jankproof_devtools/` | Source of the DevTools tab, compiled into `jankproof`. |
+| `example/` | Demo app with a deliberately slow list and a slow detail screen. |
+| `docs/` | Roadmap, decisions and [release process](docs/RELEASING.md). |
 
-## Develop
+## Contributing
 
-```
-flutter pub get                       # at the repo root (pub workspace)
-cd packages/jankproof_devtools
-dart run devtools_extensions build_and_copy --source=. --dest=../jankproof/extension/devtools
-dart run devtools_extensions validate --package=../jankproof
-```
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the checks CI runs, and [SECURITY.md](SECURITY.md) for reporting security problems privately. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-MIT
+[MIT](LICENSE)

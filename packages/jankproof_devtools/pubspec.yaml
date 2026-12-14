@@ -14,8 +14,8 @@ dependencies:
   devtools_extensions: ^0.5.1
   devtools_app_shared: ^0.5.1
   vm_service: ^15.4.0
-  jankproof_engine:
-    path: ../jankproof_engine
+  jankproof_mcp:
+    path: ../jankproof_mcp
 
 dev_dependencies:
   flutter_test:

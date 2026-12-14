@@ -16,8 +16,8 @@ Standing rules for every AI session on this repo. JankProof is a Flutter DevTool
 | :--- | :--- |
 | `pubspec.yaml` | Pub workspace root. Run `flutter pub get` here only. |
 | `packages/jankproof/` | Published package. App-side code in `lib/`. The compiled DevTools tab lives in `extension/devtools/build/` and **must** be committed and published. |
-| `packages/jankproof_engine/` | Pure-Dart engine (no Flutter imports): statistics, paired before/after comparison, warm-up, replay check, rules R1 to R6, environment checks, verdict wording. Test with `dart test`. All maths and wording live here, never in the UI. |
 | `packages/jankproof_devtools/` | Source of the DevTools tab (Flutter web, `devtools_extensions`). Never published on its own. `lib/src/link.dart` talks to the app; controllers hold the logic; `ui/`. Only `ui/session.dart` may import `devtools_extensions` (it needs a browser; everything else is tested on the VM with `test/fake_link.dart`). |
+| `packages/jankproof_mcp/` | **Published.** Pure Dart. The engine (`lib/engine.dart`, sources in `lib/src/engine/`: statistics, paired comparison, warm-up, replay check, rules, CPU attribution, verdict wording; all maths and wording live here, never in the UI), the link to a running app (`lib/vm.dart`: `VmAppLink`, `ProveSession`), and the MCP server and CLI for AI assistants (`bin/jankproof_mcp.dart`, `lib/src/tools.dart`). The tab compiles `engine.dart` and `vm.dart` in. Test with `dart test`. |
 | `example/` | Demo app; uses the deep-mode API (`JankProof.wrap`, `observer`, `track`, `isAfter`). Deliberately janky screens come later in Phase 2. |
 | `docs/` | HANDOFF, ROADMAP, CONTEXT, DECISIONS, SPIKE_RESULTS. |
 
@@ -46,13 +46,14 @@ Standing rules for every AI session on this repo. JankProof is a Flutter DevTool
 
 ```
 flutter pub get                                   # repo root
-cd packages/jankproof_engine; dart test           # engine tests
-dart run tool/sample_verdicts.dart                # print sample verdict wording
+cd packages/jankproof_mcp; dart test              # engine + MCP server tests
+dart run tool/sample_verdicts.dart                # (in packages/jankproof_mcp) print sample verdict wording
 cd packages/jankproof_devtools
 dart run devtools_extensions build_and_copy --source=. --dest=../jankproof/extension/devtools
 dart run devtools_extensions validate --package=../jankproof
 dart run tool/drive_replay.dart <ws-uri> [pairs]   # drive replays on a running profile app and print verdicts
 flutter test                                      # tab tests (fakes)
+cd example; dart run jankproof_mcp help           # MCP server / CLI usage (no args = MCP server on stdio)
 $env:JANKPROOF_VM_URI='<ws-uri>'; flutter test test/live_app_test.dart   # end-to-end Prove against the running example
 ```
 Get `<ws-uri>` from `flutter run --profile` output ("Dart VM Service ... available at http://127.0.0.1:PORT/TOKEN=/" becomes `ws://127.0.0.1:PORT/TOKEN=/ws`). Profile builds can't hot reload: restart the app after app-side changes.
@@ -64,7 +65,9 @@ Rebuild and copy the tab after every change in `packages/jankproof_devtools/`, t
 - Dart MCP server tools (`analyze_files`, `run_tests`, `launch_app`, `hot_reload`, `get_runtime_errors`): prefer them over shell commands.
 - Run analysis before saying Dart work is done.
 
-## 7. Git
+## 7. Git and GitHub
+
+- Repo standards (2026-12-14): CI in `.github/workflows/ci.yaml` (format, `flutter analyze --fatal-infos`, tests on Linux/Windows/macOS, tab validation, publish dry run) must stay green; releases go out by tag through `.github/workflows/publish.yaml` (see `docs/RELEASING.md`). Keep `CHANGELOG.md` of each published package current. Contributor rules: `CONTRIBUTING.md`.
 
 - The user commits and pushes. Make the changes, then give the exact `git add` / `git commit` / `git push` commands. Never `--no-verify`. Never add a `Co-Authored-By: Claude ...` line or any AI attribution to commits, PRs or files (owner's strict rule).
 - Repo: `github.com/vinittailor/jankproof`. Ask before anything outward-facing (pushing, publishing).

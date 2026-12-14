@@ -10,10 +10,10 @@
 ///   E1 to E3).
 library;
 
-export 'src/code.dart';
-export 'src/frames.dart';
-export 'src/prove.dart';
-export 'src/replay_check.dart';
-export 'src/rules.dart';
-export 'src/stats.dart';
-export 'src/warmup.dart';
+export 'src/engine/code.dart';
+export 'src/engine/frames.dart';
+export 'src/engine/prove.dart';
+export 'src/engine/replay_check.dart';
+export 'src/engine/rules.dart';
+export 'src/engine/stats.dart';
+export 'src/engine/warmup.dart';

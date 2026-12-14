@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:jankproof_devtools/src/link.dart';
-import 'package:jankproof_engine/jankproof_engine.dart';
 
 const profileInfo = AppInfo(
   deepMode: true,

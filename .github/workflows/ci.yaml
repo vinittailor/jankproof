@@ -1,0 +1,103 @@
+# Runs on every push to main and every pull request. Branch protection
+# requires these checks to pass before a pull request can merge.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.41.1
+
+jobs:
+  analyze:
+    name: Analyze and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed packages/jankproof/lib packages/jankproof/test packages/jankproof_devtools/lib packages/jankproof_devtools/test packages/jankproof_devtools/tool packages/jankproof_mcp example/lib
+      - name: Analyze
+        run: flutter analyze --fatal-infos
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: jankproof_mcp (engine, MCP server)
+        working-directory: packages/jankproof_mcp
+        run: dart test
+      - name: jankproof (app side)
+        working-directory: packages/jankproof
+        run: flutter test
+      - name: DevTools tab
+        working-directory: packages/jankproof_devtools
+        run: flutter test
+
+  devtools-extension:
+    name: DevTools extension is valid
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Validate the compiled tab shipped in package:jankproof
+        working-directory: packages/jankproof_devtools
+        run: dart run devtools_extensions validate --package=../jankproof
+      - name: The tab still builds from source
+        working-directory: packages/jankproof_devtools
+        run: |
+          dart run devtools_extensions build_and_copy --source=. --dest=../jankproof/extension/devtools
+          dart run devtools_extensions validate --package=../jankproof
+
+  publish-dry-run:
+    name: Publish dry run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: jankproof
+        working-directory: packages/jankproof
+        run: flutter pub publish --dry-run
+      - name: jankproof_mcp
+        working-directory: packages/jankproof_mcp
+        run: dart pub publish --dry-run

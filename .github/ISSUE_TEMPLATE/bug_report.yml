@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in JankProof doesn't work or gives a wrong answer.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time. The more exact the details, the faster it can be fixed.
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - jankproof (app side or DevTools tab)
+        - jankproof_mcp (AI assistant tool)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. flutter run --profile -d ...
+        2. Open the jankproof tab, Prove, Record ...
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: JankProof version and the output of `flutter --version` (first line).
+      placeholder: jankproof 0.1.0, Flutter 3.41.1
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and build mode
+      placeholder: Pixel 8, Android 15, profile mode
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Verdict text, error message or logs
+      render: text

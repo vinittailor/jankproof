@@ -13,7 +13,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jankproof_devtools/src/link.dart';
 import 'package:jankproof_devtools/src/prove_controller.dart';
-import 'package:jankproof_engine/jankproof_engine.dart';
 import 'package:vm_service/vm_service_io.dart';
 
 void main() {
