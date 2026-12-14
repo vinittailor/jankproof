@@ -23,7 +23,7 @@ jobs:
       contents: read
       id-token: write # pub.dev checks this token
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Sets up the pub.dev credentials from the OIDC token.
       - uses: dart-lang/setup-dart@v1
       - uses: subosito/flutter-action@v2
