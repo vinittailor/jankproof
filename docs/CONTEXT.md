@@ -46,10 +46,10 @@ JankProof/
   example/                       demo app with deliberately bad screens (test target and promo video source)
 ```
 - **Zero-config mode** (`dev_dependencies`): `Flutter.Frame` events over the VM service give frame timings with no code changes.
-- **Deep mode** (`dependencies`): `JankProof.init()` plus `navigatorObservers: [JankProof.observer()]` adds screen names, leak tracking (via `FlutterMemoryAllocations`, not a homemade Expando/Finalizer), and record/replay.
-- Events from the app: namespaced `postEvent` (for example `jankproof.route`) and a service extension (`ext.jankproof.snapshot`) to catch up mid-session.
+- **Deep mode** (`dependencies`): `runApp(JankProof.wrap(MyApp()))` plus `navigatorObservers: [JankProof.observer()]` adds screen names, clean restarts before each replay, record/replay with loading detection (HTTP automatic, `JankProof.track` for other work), the `JankProof.isAfter` A/B switch, and leak tracking (via `FlutterMemoryAllocations`, Debug only).
+- App to tab protocol (`packages/jankproof/lib/src/protocol.dart`, version 1): events `jankproof.frames`, `jankproof.route`, `jankproof.leaks`; service extensions `ext.jankproof.info`, `recordStart`, `recordStop`, `replay`, `leaks`. The published package has no dependencies besides Flutter and sends plain JSON; the tab parses it with the engine.
 - Budget from the device refresh rate (`_flutter.getDisplayRefreshRate`), never hard-coded 60/120 Hz.
-- Handle hot restart (new isolate), nested navigators (one observer each), same-clock timestamps (`Timeline.now`). Flutter Web targets are out of scope for v0.1.
+- Handle hot restart (new isolate) and nested navigators (one observer each). Screen changes are stamped with the engine's frame timestamp (`currentSystemFrameTimeStamp`), the same clock as `FrameTiming`, verified on Windows 2026-12-06. Flutter Web targets are out of scope for v0.1.
 
 ## 5. v0.1 scope (draft, to be locked after the spike)
 

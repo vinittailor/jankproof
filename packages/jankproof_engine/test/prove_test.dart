@@ -184,6 +184,31 @@ void main() {
       expect(r.verdict, contains('already over'));
     });
 
+    test('a UI fix is found even when raster is the bigger number', () {
+      // Example app 2026-12-06: raster p90 ~1.7 ms unchanged, UI p90
+      // 1.15 -> 1.05 ms in every pair.
+      final r = prove(
+        recording: recording,
+        before: repeat(6, (_) => run(ui: 1.15, raster: 1.7)),
+        after: repeat(6, (_) => run(ui: 1.05, raster: 1.7)),
+        budget: budget120,
+      );
+      expect(r.status, ProveStatus.improved);
+      expect(r.headline, Metric.p90Ui);
+      expect(r.verdict, contains('p90 UI time'));
+    });
+
+    test('when both threads change, the bigger change leads', () {
+      final r = prove(
+        recording: recording,
+        before: repeat(6, (_) => run(ui: 4, raster: 6)),
+        after: repeat(6, (_) => run(ui: 3, raster: 5.7)),
+        budget: budget120,
+      );
+      expect(r.headline, Metric.p90Ui);
+      expect(r.notes.last, contains('p90 raster time also changed: -5.0%'));
+    });
+
     test('a slowdown that crosses the budget warns about stutter', () {
       final r = prove(
         recording: recording,
@@ -205,6 +230,32 @@ void main() {
       );
       expect(r.status, ProveStatus.noClearChange);
       expect(r.verdict, startsWith('No clear change.'));
+    });
+
+    test('headline is the thread that moved the most milliseconds', () {
+      // Seen on a real phone: removing a blur cut raster 14 -> 5 ms while
+      // the UI thread went 3 -> 5.7 ms (+77%) as the CPU clocked down.
+      final r = prove(
+        recording: recording,
+        before: repeat(8, (_) => run(ui: 3.2, raster: 14)),
+        after: repeat(8, (_) => run(ui: 5.7, raster: 4.8)),
+        budget: const FrameBudget.fromRefreshRate(60),
+      );
+      expect(r.headline, Metric.p90Raster);
+      expect(r.status, ProveStatus.improved);
+      expect(r.notes.join(), contains('p90 UI time also changed'));
+    });
+
+    test('a big change with one odd pair says to run more pairs', () {
+      final r = prove(
+        recording: recording,
+        before: repeat(6, (_) => run(raster: 14)),
+        after: repeat(6, (i) => run(raster: i == 5 ? 17 : 6)),
+        budget: const FrameBudget.fromRefreshRate(60),
+      );
+      expect(r.status, ProveStatus.noClearChange);
+      expect(r.verdict, startsWith('Not sure yet.'));
+      expect(r.verdict, contains('5 of 6 pairs agree'));
     });
 
     test('a consistent but tiny change is still no clear change', () {
@@ -277,6 +328,38 @@ void main() {
         budget: budget120,
       );
       expect(r.verdict, isNot(contains('—')));
+    });
+  });
+
+  group('per screen', () {
+    // Each replay: 160 home frames, then 110 detail frames. Only home
+    // changes; detail is noisy.
+    ReplayFrames replay(double homeUi, double detailUi) => ReplayFrames(
+      frames: [
+        ...steadyFrames(160, ui: homeUi, route: '/'),
+        ...steadyFrames(
+          110,
+          ui: detailUi,
+          route: '/detail',
+          startMicros: 160 * 8333,
+        ),
+        ...steadyFrames(5, ui: 9, route: '/dialog', startMicros: 270 * 8333),
+      ],
+      trace: recording,
+    );
+    final noise = [1.0, 1.3, 0.8, 1.25, 0.85, 1.2];
+
+    test('finds the changed screen and leaves the others alone', () {
+      final r = proveEachScreen(
+        recording: recording,
+        before: [for (var i = 0; i < 6; i++) replay(1.4, noise[i])],
+        after: [for (var i = 0; i < 6; i++) replay(1.0, noise[5 - i])],
+        budget: budget120,
+      );
+      expect(r['/']!.status, ProveStatus.improved);
+      expect(r['/detail']!.status, ProveStatus.noClearChange);
+      expect(r.containsKey(''), isTrue);
+      expect(r.containsKey('/dialog'), isFalse, reason: 'too few frames');
     });
   });
 }

@@ -11,14 +11,15 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
+  # Deep mode: screen names, record/replay, loading detection. A dev
+  # dependency alone is enough for the tab (zero-config mode).
+  jankproof:
+    path: ../packages/jankproof
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # Zero-config mode: a dev dependency is enough for DevTools to show the tab.
-  jankproof:
-    path: ../packages/jankproof
 
 flutter:
   uses-material-design: true

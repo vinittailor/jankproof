@@ -164,4 +164,34 @@ void main() {
       }
     }
   });
+
+  test('L1: leak cards name the objects and the fix', () {
+    final f = leakFindings({
+      '/detail': {'AnimationController': 1, 'TextEditingController': 2},
+      '/clean': {},
+    });
+    expect(f.single.rule, 'L1');
+    expect(f.single.what, '/detail left 3 objects undisposed');
+    expect(
+      f.single.why,
+      contains(
+        '1 AnimationController and 2 TextEditingController objects were',
+      ),
+    );
+    expect(f.single.tryNext, contains('dispose()'));
+  });
+
+  test('frames labelled by the app keep their screens', () {
+    final frames = [
+      ...steadyFrames(50, ui: 12, route: '/a'),
+      ...steadyFrames(50, startMicros: 50 * 8333, route: '/b'),
+    ];
+    final f = analyzeFrames(
+      frames,
+      budget: budget120,
+      mode: BuildMode.profile,
+      routeChanges: const [RouteChange(atMicros: 0, route: '/b')],
+    );
+    expect(f.where((x) => x.rule == 'R1').single.where, '/a');
+  });
 }

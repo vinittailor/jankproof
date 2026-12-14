@@ -105,7 +105,18 @@ Same navigation scenario on the emulator (Android 17), light list, the Back tap 
 
 The idea is feasible. Replay is exact; a 10% change is detected; alternating pairs survive machine drift; human recordings (wheel) replay; navigation and Back replay on Windows and Android; "wait until ready" handles variable loading. Automatic warm-up and outlier flagging move into the Phase 2 engine. Design changes found: see `docs/DECISIONS.md` entries from 2026-12-05 and 2026-12-06.
 
+## Results (2026-12-14): real Android phone
+
+Device: vivo V2135, Android 13 (API 33), profile build, the app runs at 60 Hz (the panel can do 90). `isEmulator` false. End-to-end Prove from `packages/jankproof_devtools/test/live_app_test.dart`, 10 pairs, scenario: fling the list, open a row, scroll it once loaded, tap Back (placed below the status bar with `topInset`).
+
+- Replay, Back and wait-until-ready worked in every run; the replay check passed.
+- `/` (home rows cost 8 ms each in "before"): p90 UI time 13.39 to 6.04 ms, 50% faster, 10 of 10 pairs. At 2 ms per row the phone showed no clear change: the saving was smaller than the phone's own run-to-run swing.
+- `/detail` (rows blurred with `ImageFiltered` in "before"): p90 raster time 14.15 to 4.60 ms, 67% faster, 10 of 10 pairs. Raster (GPU) changes are found on a real phone.
+- **Phone effect found:** in the same `/detail` runs the UI thread got slower (p90 3.26 to 7.15 ms). With less GPU work, the phone runs its CPU at a lower speed. The first headline rule (biggest percent change) reported this as "112% slower". Fixed: the headline is now the thread whose time moved the most milliseconds.
+- With 6 pairs, one odd pair on the phone was enough to lose a clear verdict (sign test needs 6 of 6). The tab's default of 10 pairs tolerates one odd pair. Wording for "big change but not enough agreement" now says "Not sure yet ... run more pairs" instead of blaming noise.
+- Warm-up on the phone sometimes gives up (processor speed keeps shifting); verdicts were still clear. The warning text now mentions phones.
+- Phone temperature: 32.8 C before, 33.9 C after three 4-minute runs; Android thermal status 0 (no throttling) throughout.
+
 ## Not yet tested
 
-- A real Android phone (no device was connected).
 - Wait-until-ready with real network calls (HTTP idle detection).

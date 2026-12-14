@@ -102,8 +102,9 @@ class ProveResult {
 
   final ProveStatus status;
 
-  /// The metric the verdict is about: p90 of whichever thread was slower
-  /// before the change.
+  /// The metric the verdict is about: the p90 of the thread (UI or raster)
+  /// that clearly changed, the bigger change if both did. With no clear
+  /// change, the thread that was slower before.
   final Metric headline;
 
   /// Every metric, compared on the pairs that passed the replay check.
@@ -146,7 +147,7 @@ ProveResult prove({
     interleaved,
     policy: policy.replayCheck,
   );
-  final headline =
+  final slowerThread =
       median([for (final r in before) r.metrics.p90Raster]) >
           median([for (final r in before) r.metrics.p90Ui])
       ? Metric.p90Raster
@@ -154,7 +155,7 @@ ProveResult prove({
 
   ProveResult refuse(String why, {int used = 0}) => ProveResult(
     status: ProveStatus.cannotCompare,
-    headline: headline,
+    headline: slowerThread,
     comparisons: const {},
     issues: issues,
     notes: const [],
@@ -196,7 +197,27 @@ ProveResult prove({
         [for (final i in kept) after[i].metrics.value(m)],
       ),
   };
+  bool isClear(PairedComparison c) =>
+      c.pValue < policy.maxPValue &&
+      c.medianChangePct.abs() >= policy.minEffectPct;
+  // A change usually hits one thread. Judge both, so a UI-thread fix isn't
+  // missed just because the raster thread is the bigger number (found on
+  // the example app, 2026-12-06).
+  final clear =
+      [
+        for (final m in const [Metric.p90Ui, Metric.p90Raster])
+          if (isClear(comparisons[m]!)) m,
+      ]..sort(
+        // By milliseconds, not percent: on a phone, a raster fix can make
+        // the UI thread a few percent slower as the CPU clocks down. The
+        // thread that moved the most time is the one users feel (found on
+        // a vivo V2135, 2026-12-14).
+        (a, b) =>
+            _msChange(comparisons[b]!).compareTo(_msChange(comparisons[a]!)),
+      );
+  final headline = clear.isEmpty ? slowerThread : clear.first;
   final c = comparisons[headline]!;
+  final other = clear.length > 1 ? comparisons[clear[1]]! : null;
 
   final notes = <String>[
     for (final i in issues) '${i.message} That pair was left out.',
@@ -205,12 +226,12 @@ ProveResult prove({
           'probably because the machine got busy during them. The verdict '
           'uses the median, so they barely affect it.',
     ..._frameCountNotes(interleaved, policy.frameCountNotePct),
+    if (other != null)
+      'The ${clear[1].label} also changed: ${_signed(other.medianChangePct)} '
+          '(${_ms(other.beforeMedian)} to ${_ms(other.afterMedian)}).',
   ];
 
-  final significant =
-      c.pValue < policy.maxPValue &&
-      c.medianChangePct.abs() >= policy.minEffectPct;
-  final status = !significant
+  final status = clear.isEmpty
       ? ProveStatus.noClearChange
       : c.medianChangePct < 0
       ? ProveStatus.improved
@@ -224,7 +245,7 @@ ProveResult prove({
     notes: notes,
     pairsUsed: kept.length,
     pairsDropped: before.length - kept.length,
-    verdict: _verdict(status, headline, c, budget),
+    verdict: _verdict(status, headline, c, budget, policy.minEffectPct),
     evidence:
         'Based on ${c.pairs} before/after pairs: ${c.faster} faster, '
         '${c.slower} slower'
@@ -232,11 +253,14 @@ ProveResult prove({
   );
 }
 
+double _msChange(PairedComparison c) => (c.afterMedian - c.beforeMedian).abs();
+
 String _verdict(
   ProveStatus status,
   Metric m,
   PairedComparison c,
   FrameBudget budget,
+  double minEffectPct,
 ) {
   final b = c.beforeMedian, a = c.afterMedian, limit = budget.ms;
   final pct = _pct(c.medianChangePct.abs());
@@ -266,8 +290,15 @@ String _verdict(
       return 'Frames are $pct slower ($fromTo) but still fit $budgetText. '
           'Users won\'t see it yet; you lost headroom.';
     case ProveStatus.noClearChange:
-      final sign = pct == '0.0%' ? '' : (c.medianChangePct > 0 ? '+' : '-');
-      return 'No clear change. The typical pair changed by $sign$pct and '
+      final agree = c.medianChangePct < 0 ? c.faster : c.slower;
+      if (c.medianChangePct.abs() >= minEffectPct && agree * 4 >= c.pairs * 3) {
+        return 'Not sure yet. Frames look $pct '
+            '${c.medianChangePct < 0 ? 'faster' : 'slower'} ($fromTo) and '
+            '$agree of ${c.pairs} pairs agree, but that is too few to rule '
+            'out noise. Run more pairs to confirm.';
+      }
+      return 'No clear change. The typical pair changed by '
+          '${_signed(c.medianChangePct)} and '
           '${c.faster} of ${c.pairs} pairs were faster, which is within '
           'normal run-to-run noise.';
     case ProveStatus.cannotCompare:
@@ -297,7 +328,83 @@ List<String> _frameCountNotes(List<Run> runs, double limitPct) {
   ];
 }
 
+String _signed(double v) {
+  final pct = _pct(v.abs());
+  return pct == '0.0%' ? pct : '${v > 0 ? '+' : '-'}$pct';
+}
+
 String _ms(double v) => '${v.toStringAsFixed(2)} ms';
 
 String _pct(double v) =>
     v < 10 ? '${v.toStringAsFixed(1)}%' : '${v.toStringAsFixed(0)}%';
+
+/// One replay's frames (each labelled with its screen) and trace.
+class ReplayFrames {
+  const ReplayFrames({required this.frames, required this.trace});
+
+  final List<FrameSample> frames;
+  final ReplayTrace trace;
+}
+
+/// Runs [prove] on the whole scenario and on each screen separately.
+///
+/// A fix usually touches one screen. Comparing the whole replay mixes in
+/// unchanged screens, whose noise can hide the change: on the example app
+/// (2026-12-06) a 20% faster home screen showed as "no clear change"
+/// overall and as 6 of 6 pairs faster on its own.
+///
+/// The result's key `''` holds the whole scenario. Screens with fewer than
+/// [minScreenFrames] frames in a typical run are skipped: too few frames
+/// for a steady p90.
+Map<String, ProveResult> proveEachScreen({
+  required ReplayTrace recording,
+  required List<ReplayFrames> before,
+  required List<ReplayFrames> after,
+  required FrameBudget budget,
+  ProvePolicy policy = const ProvePolicy(),
+  int minScreenFrames = 30,
+}) {
+  Run runOf(ReplayFrames r, String? screen) => Run(
+    metrics: RunMetrics.fromFrames(
+      screen == null
+          ? r.frames
+          : [
+              for (final f in r.frames)
+                if (f.route == screen) f,
+            ],
+      budget,
+    ),
+    trace: r.trace,
+  );
+
+  final results = <String, ProveResult>{
+    '': prove(
+      recording: recording,
+      before: [for (final r in before) runOf(r, null)],
+      after: [for (final r in after) runOf(r, null)],
+      budget: budget,
+      policy: policy,
+    ),
+  };
+  final screens = <String>{
+    for (final r in [...before, ...after])
+      for (final f in r.frames)
+        if (f.route != null) f.route!,
+  };
+  for (final screen in screens) {
+    final b = [for (final r in before) runOf(r, screen)];
+    final a = [for (final r in after) runOf(r, screen)];
+    final typical = median([
+      for (final r in [...b, ...a]) r.metrics.frameCount.toDouble(),
+    ]);
+    if (typical < minScreenFrames) continue;
+    results[screen] = prove(
+      recording: recording,
+      before: b,
+      after: a,
+      budget: budget,
+      policy: policy,
+    );
+  }
+  return results;
+}

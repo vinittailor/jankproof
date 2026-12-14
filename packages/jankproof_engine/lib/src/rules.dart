@@ -104,7 +104,9 @@ List<Finding> analyzeFrames(
 }) {
   if (mode == BuildMode.debug) return [debugModeFinding];
 
-  final labelled = routeChanges.isEmpty
+  // Frames from the app side already carry their screen (including going
+  // Back), so only unlabelled frames are labelled from the changes.
+  final labelled = routeChanges.isEmpty || frames.any((f) => f.route != null)
       ? frames
       : assignRoutes(frames, routeChanges);
   final byScreen = <String, List<FrameSample>>{};
@@ -382,4 +384,42 @@ List<Finding> checkEnvironment({
         },
       ),
   ];
+}
+
+/// Leak cards: per closed screen, the objects it created and never
+/// disposed (from the app's leak tracking, Debug mode only).
+List<Finding> leakFindings(Map<String, Map<String, int>> leaksByScreen) => [
+  for (final MapEntry(key: screen, value: objects) in leaksByScreen.entries)
+    if (objects.isNotEmpty)
+      Finding(
+        rule: 'L1',
+        severity: Severity.warning,
+        what: '$screen left ${_objects(objects)} undisposed',
+        where: screen,
+        why:
+            'After $screen closed, ${_list(objects)} '
+            '${objects.values.fold(0, (a, b) => a + b) == 1 ? 'was' : 'were'} '
+            'never disposed. Undisposed controllers keep listeners, timers or '
+            'animations alive, and memory grows each time the screen opens.',
+        tryNext:
+            'In the State class of $screen, call dispose() on each of these in '
+            'your dispose() method (before super.dispose()). Objects you '
+            'create in build() are recreated on every rebuild; create them '
+            'in initState() instead.',
+        evidence: objects,
+      ),
+];
+
+String _objects(Map<String, int> objects) {
+  final total = objects.values.fold(0, (a, b) => a + b);
+  return total == 1 ? '1 object' : '$total objects';
+}
+
+String _list(Map<String, int> objects) {
+  final parts = [
+    for (final MapEntry(key: type, value: n) in objects.entries)
+      n == 1 ? '1 $type' : '$n $type objects',
+  ];
+  if (parts.length == 1) return parts.single;
+  return '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
 }

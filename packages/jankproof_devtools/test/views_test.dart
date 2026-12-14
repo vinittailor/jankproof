@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jankproof_devtools/src/live_controller.dart';
+import 'package:jankproof_devtools/src/prove_controller.dart';
+import 'package:jankproof_devtools/src/link.dart';
+import 'package:jankproof_devtools/src/ui/tabs.dart';
+import 'package:jankproof_engine/jankproof_engine.dart';
+
+import 'fake_link.dart';
+
+void main() {
+  Future<(LiveController, ProveController)> pumpTabs(
+    WidgetTester tester,
+    FakeLink link,
+  ) async {
+    final live = LiveController(link, profileInfo);
+    final prove = ProveController(link, profileInfo, pairs: 6);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: JankProofTabs(info: profileInfo, live: live, prove: prove),
+        ),
+      ),
+    );
+    return (live, prove);
+  }
+
+  testWidgets('Live shows the chart and the per-screen table', (tester) async {
+    final link = FakeLink();
+    final (live, _) = await pumpTabs(tester, link);
+    expect(find.textContaining('No frames yet'), findsOneWidget);
+    link.framesOut.add([
+      for (var i = 0; i < 60; i++)
+        FrameSample(
+          startMicros: i * 8333,
+          uiMs: i.isEven ? 12 : 2,
+          rasterMs: 2,
+          route: '/feed',
+        ),
+    ]);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('/feed'), findsOneWidget);
+    expect(find.text('UI thread'), findsOneWidget);
+    expect(find.text('Findings (1)'), findsOneWidget);
+    expect(live.frames.length, 60);
+    live.dispose(); // stops its refresh timer before the test ends
+  });
+
+  testWidgets('Prove walks through record, prove and results', (tester) async {
+    final (live, prove) = await pumpTabs(tester, FakeLink());
+    await tester.tap(find.text('Prove').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Put both versions in one build'), findsOneWidget);
+
+    await tester.tap(find.text('Record'));
+    await tester.pump();
+    expect(find.textContaining('Recording. Use your app now'), findsOneWidget);
+    await tester.tap(find.text('Stop'));
+    await tester.pump();
+    expect(find.textContaining('Recorded 4.0 s'), findsOneWidget);
+
+    await tester.runAsync(prove.prove);
+    await tester.pumpAndSettle();
+    final list = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('Screen /'),
+      200,
+      scrollable: list,
+    );
+    expect(
+      find.text('Faster'),
+      findsWidgets,
+    ); // screen / and the whole recording
+    await tester.scrollUntilVisible(
+      find.text('Screen /detail'),
+      200,
+      scrollable: list,
+    );
+    expect(find.text('No clear change'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Whole recording'),
+      200,
+      scrollable: list,
+    );
+    live.dispose();
+  });
+
+  testWidgets('Debug mode shows the warning chip', (tester) async {
+    const debug = AppInfo(
+      deepMode: true,
+      buildMode: BuildMode.debug,
+      refreshHz: 60,
+    );
+    final live = LiveController(FakeLink(), debug);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatusBar(info: debug, live: live),
+        ),
+      ),
+    );
+    expect(find.text('Debug mode: timings not real'), findsOneWidget);
+    expect(find.textContaining('60 Hz, 16.67 ms per frame'), findsOneWidget);
+    live.dispose();
+  });
+
+  testWidgets('the budget chip changes the refresh rate frames are judged at', (
+    tester,
+  ) async {
+    final link = FakeLink();
+    final (live, _) = await pumpTabs(tester, link);
+    await tester.tap(find.byKey(const ValueKey('budget-chip')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1000 ms / refresh rate'), findsOneWidget);
+    await tester.tap(find.text('90 Hz: 11.11 ms per frame'));
+    await tester.pumpAndSettle();
+    expect(live.budget.refreshHz, 90);
+    expect(
+      find.textContaining('11.11 ms per frame (your pick)'),
+      findsOneWidget,
+    );
+    live.dispose();
+  });
+}

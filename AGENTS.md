@@ -17,8 +17,8 @@ Standing rules for every AI session on this repo. JankProof is a Flutter DevTool
 | `pubspec.yaml` | Pub workspace root. Run `flutter pub get` here only. |
 | `packages/jankproof/` | Published package. App-side code in `lib/`. The compiled DevTools tab lives in `extension/devtools/build/` and **must** be committed and published. |
 | `packages/jankproof_engine/` | Pure-Dart engine (no Flutter imports): statistics, paired before/after comparison, warm-up, replay check, rules R1 to R6, environment checks, verdict wording. Test with `dart test`. All maths and wording live here, never in the UI. |
-| `packages/jankproof_devtools/` | Source of the DevTools tab (Flutter web, `devtools_extensions`). Never published on its own. |
-| `example/` | Demo app with deliberately janky screens; depends on `jankproof` as a dev dependency (zero-config mode). |
+| `packages/jankproof_devtools/` | Source of the DevTools tab (Flutter web, `devtools_extensions`). Never published on its own. `lib/src/link.dart` talks to the app; controllers hold the logic; `ui/`. Only `ui/session.dart` may import `devtools_extensions` (it needs a browser; everything else is tested on the VM with `test/fake_link.dart`). |
+| `example/` | Demo app; uses the deep-mode API (`JankProof.wrap`, `observer`, `track`, `isAfter`). Deliberately janky screens come later in Phase 2. |
 | `docs/` | HANDOFF, ROADMAP, CONTEXT, DECISIONS, SPIKE_RESULTS. |
 
 ## 3. Product principles (never break these)
@@ -35,7 +35,10 @@ Standing rules for every AI session on this repo. JankProof is a Flutter DevTool
 - Replay sends synthetic `PointerEvent`s through `GestureBinding.instance.handlePointerEvent`, keeping recorded timestamps so fling velocity is identical. Record touch/drag, trackpad pan-zoom and mouse-wheel scroll events.
 - Verdicts use **paired** before/after runs (A B A B ...), the median paired change and pair agreement. Compare p50/p90, not janky-frame counts. p99 and worst frame are noisy.
 - Measure the real display rate per run (median gap between frames); Windows can drop to ~60 Hz while Flutter reports 120 Hz.
-- Before each replayed gesture, **wait until the app is ready** (no loads pending). Planned signal: in-flight HTTP via `HttpOverrides` plus an optional manual hook.
+- Before each replayed gesture, **wait until the app is ready** (no loads pending): in-flight HTTP via `HttpOverrides` plus `JankProof.track`. Frames drawn while loading are left out of the numbers.
+- `JankProof.wrap` is called before `runApp`, so `init` must call `WidgetsFlutterBinding.ensureInitialized()` (a crash found on the real app; unit tests can't see it, `test/startup_test.dart` guards it).
+- Compare **per screen** (`proveEachScreen`): unchanged screens dilute a fix when the whole scenario is compared.
+- CPU attribution: `VmService.getCpuSamples(isolateId, vsyncStartMicros, uiMicros + 1500)` gives that frame's samples (same clock as `FrameTiming`), with `file:///` paths and lines in profile mode. Verified on a real phone 2026-12-14.
 - Detect emulators (warn; timings not phone-like) and "app not visible / no frames" (0x0 window).
 - DevTools extension: `devtools_extensions` 0.5.1 and `devtools_app_shared` 0.5.1 work with Flutter 3.41.1. `config.yaml` is in `packages/jankproof/extension/devtools/`.
 
@@ -48,7 +51,11 @@ dart run tool/sample_verdicts.dart                # print sample verdict wording
 cd packages/jankproof_devtools
 dart run devtools_extensions build_and_copy --source=. --dest=../jankproof/extension/devtools
 dart run devtools_extensions validate --package=../jankproof
+dart run tool/drive_replay.dart <ws-uri> [pairs]   # drive replays on a running profile app and print verdicts
+flutter test                                      # tab tests (fakes)
+$env:JANKPROOF_VM_URI='<ws-uri>'; flutter test test/live_app_test.dart   # end-to-end Prove against the running example
 ```
+Get `<ws-uri>` from `flutter run --profile` output ("Dart VM Service ... available at http://127.0.0.1:PORT/TOKEN=/" becomes `ws://127.0.0.1:PORT/TOKEN=/ws`). Profile builds can't hot reload: restart the app after app-side changes.
 Rebuild and copy the tab after every change in `packages/jankproof_devtools/`, then commit the updated `extension/devtools/build/`.
 
 ## 6. Tools and skills
@@ -59,8 +66,8 @@ Rebuild and copy the tab after every change in `packages/jankproof_devtools/`, t
 
 ## 7. Git
 
-- The user commits and pushes. Make the changes, then give the exact `git add` / `git commit` / `git push` commands. Never `--no-verify`.
-- The GitHub repo `github.com/vinittailor/jankproof` doesn't exist yet; the user creates it. Ask before anything outward-facing (pushing, publishing).
+- The user commits and pushes. Make the changes, then give the exact `git add` / `git commit` / `git push` commands. Never `--no-verify`. Never add a `Co-Authored-By: Claude ...` line or any AI attribution to commits, PRs or files (owner's strict rule).
+- Repo: `github.com/vinittailor/jankproof`. Ask before anything outward-facing (pushing, publishing).
 
 ## 8. After meaningful work
 

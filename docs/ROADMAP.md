@@ -38,8 +38,8 @@ Throwaway prototype in `C:\Vicky\Projects\perf_replay_spike\` (results moved to 
 
 ### Phase 2: v0.1 on pub.dev (the first public release) (IN PROGRESS)
 1. [x] Plain-Dart engine with unit tests: statistics, paired comparison, automatic warm-up, outlier flags, replay check, rules R1–R6, verdict wording. Done 2026-12-06 in `packages/jankproof_engine` (53 tests).
-2. App-side package: frame timings, `NavigatorObserver`, record/replay, leak tracking via `FlutterMemoryAllocations`, all stripped in release builds.
-3. DevTools tab: **Live** view, **Findings** view (including the layer test), **Prove** view.
+2. [x] App-side package: frame timings, `NavigatorObserver`, record/replay, leak tracking via `FlutterMemoryAllocations`, all stripped in release builds. Done 2026-12-06 (28 tests; verified end to end on Windows; release build checked).
+3. DevTools tab: **Live** view, **Findings** view (including the layer test), **Prove** view. Live, Findings and Prove done 2026-12-06 (Prove verified end to end on Windows); layer test still to do.
 4. Debug-mode guard, refresh-rate budget, hot-restart handling, emulator warning, "app not visible / no frames" error.
 5. README, example app, pub.dev score check.
 6. **Pre-publish gate (owner's choice: done last):** re-check that `jankproof` is still free on pub.dev; validate on at least one real Android phone (raster detection); `dart pub publish --dry-run`.

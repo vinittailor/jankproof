@@ -85,3 +85,56 @@ The plugin already bundles copies of the Dart skills, so `dart-lang/skills` is n
 - **Outlier pairs** (more than 3 robust standard deviations, at least 3 points, from the median change) are reported, not removed; the median already resists them. Frame count is only a note (it varies with loading time, per the spike).
 - **Warm-up:** at least 2 runs, stop when the last two agree within 3%, give up after 6 and say the machine is unsteady.
 - **Rules:** a screen needs at least 3 janky frames and 5% janky to get a card; 10% is a warning and 25% critical. R1/R2 when 70% of janky frames are over budget on one thread only, otherwise R3. R4 at 10 janky frames in a row. R5 at 3 janky frames within 500 ms of a screen opening. E1 no frames, E2 emulator, E3 measured refresh rate more than 15% off the reported one.
+
+## 2026-12-06: App side: how the in-app part works
+
+- **Clean restart before every recording and replay:** `JankProof.wrap(app)` rebuilds the whole app subtree (fresh state, first screen, scroll at top) in the same isolate, so DevTools stays connected. It shows an empty frame first; otherwise widgets with a GlobalKey (for example a `navigatorKey`) would carry their old state over. Globals and caches are not reset.
+- **One clock:** screen changes are stamped with `SchedulerBinding.currentSystemFrameTimeStamp`, the timestamp the engine gives each frame, which matches `FrameTiming` vsync start. Verified on Windows (frames split cleanly between screens in every run). Not yet checked on Android.
+- **No dependencies:** the published package depends only on Flutter and posts plain JSON in the engine's format. The engine stays unpublished for now.
+- **Leave out frames drawn while loading:** found on the example: random loading times (0.3 to 1.6 s) changed how many spinner frames each run had, which made an unchanged screen look 25% slower in 6 of 6 pairs once. With these frames left out, frame counts per run went from 307 to 447 down to 270 to 274, and the unchanged screen came out "no clear change" in every later batch.
+- **Judge both threads:** the verdict uses whichever thread's p90 clearly changed, not the thread that was slower before. Found on the example: a UI-thread fix was missed because the raster p90 was the bigger number.
+- **Compare per screen:** `proveEachScreen` gives a verdict for the whole scenario and for each screen with at least 30 frames per run. Found on the example: the changed home screen was "no clear change" overall but 6 of 6 pairs faster on its own.
+- **Small changes on fast frames can be missed, and that's accepted:** a 0.5 ms change on 1 ms frames was found in 3 of 4 batches; the miss said "no clear change", never a wrong direction. Real jank (frames near or over budget) is steadier relative to its size (spike: under 1% spread at 9 ms).
+- **HTTP loading detection** wraps `dart:io` `HttpClient` (covers `package:http` and `dio` on mobile and desktop) from request open until the body is read, cancelled or fails, with a 60 s cap per request. Web is out of scope (stub).
+- **Leak tracking is Debug only:** Flutter reports object creation and disposal only in Debug builds. Objects created while a screen is on top and not disposed 2 s after it closes are reported per screen.
+- **Release builds verified clean:** the release build of the example contains none of JankProof's strings; the profile build does.
+- **Open: switching between "before" and "after" code.** Profile builds can't hot reload, so true A B A B alternation needs both versions in one build. Built: `JankProof.isAfter` (the app reads it; Prove sets it before each replay). The alternative is two separate sessions (all "before" runs, rebuild, all "after" runs), which is simpler for users but loses pairing (the spike showed group comparisons are unclear when the machine drifts). Owner to decide which the Prove view leads with.
+
+## 2026-12-06: Prove uses one build with JankProof.isAfter (option A)
+
+**Decision (owner):** the Prove view leads with option A: both versions in one profile build behind `JankProof.isAfter`, replayed alternately A B A B. A two-session "quick check" (option B) may come later, clearly marked as less certain.
+**Why:** pairing is what made verdicts trustworthy on a drifting machine (spike) and on the example app (6 of 6 pairs).
+
+## 2026-12-06: DevTools tab behaviour
+
+- **Replacement pairs:** when the replay check throws pairs out (non-blocking problems such as the screen dropping to 60 Hz), Prove runs replacement pairs, up to 50% more than asked, before giving up. Found in the first end-to-end run: three runs at 60 Hz left 4 of 6 pairs and the verdict was refused. Blocking problems (the replay did something different) still stop at once.
+- **isAfter check:** the app counts reads of `JankProof.isAfter` per replay; if the "after" replays never read it, Prove warns that both sides ran the same code.
+- **Live leaves out unnamed frames** when screens are named: they are the blank frames drawn while JankProof restarts the app. In zero-config mode all frames go in one "All frames" row.
+- **"No frames" (E1) is not shown in Live:** an idle Flutter app draws nothing, so it's normal there. Replays check it themselves.
+- **Zero-config mode** uses Flutter's own `Flutter.Frame` events (no screen names, no Prove); the tab says what to add for more.
+- **Example demo change is 2 ms per row:** at 0.5 ms the change on ~1 ms frames was found in only some batches (power limit, see "App side"); 2 ms is found in 6 of 6 pairs every time, which is what an end-to-end test needs.
+
+## 2026-12-14: Real phone test
+
+- **Headline thread = the one that moved the most milliseconds**, not percent. On the phone, removing a blur cut raster time by about 9.5 ms while the UI thread grew about 4 ms (the CPU clocks down when the GPU has less to do); percent picked the UI thread and called a fix "slower". The other thread's change still appears as a note.
+- **"Not sure yet" verdict wording** when the change is at least the minimum effect and at least 3 of 4 pairs agree but the sign test isn't met: tells the user to run more pairs instead of calling it noise.
+- **Default stays 10 pairs**, so one odd pair (common on phones) still allows a clear verdict (9 of 10 gives p = 0.021). The end-to-end test now uses the default.
+- **Example home demo is 8 ms per row** (was 2 ms): 2 ms was below a phone's run-to-run swing. `/detail` has a blur in "before" as the raster demo.
+
+## 2026-12-14: Live chart
+
+- **Owner feedback:** couldn't scroll the chart, couldn't select a frame, no axis numbers. The chart is now a stateful widget that follows live until the user moves back; its position is kept by frame start time, so new frames streaming in don't shift what the user is looking at.
+- **Mouse wheel moves through time over the chart** (Ctrl + wheel zooms). The page doesn't scroll while the pointer is on the chart, the usual behaviour for timelines.
+- **The frame panel says what each thread usually means and points to the CPU Profiler** for "which function". JankProof doesn't attribute CPU time to code yet, and the panel doesn't pretend it does (principle 1).
+
+## 2026-12-14: Where in your code, and Copy for AI
+
+- **CPU attribution is in v0.1 (was v0.2).** Verified on a real phone in profile mode: `getCpuSamples(isolate, vsyncStart, uiTime + 1.5 ms)` returns about one sample per ms for that frame, with function names, `file:///` paths and line numbers. FrameTiming's vsync time and the VM profiler use the same clock. The app's code is the root library's package (`package:<name>/`); functions count inclusively (a function counts when it or what it called was running), ties go to the one nearer the top of the stack.
+- **Only UI-thread time can be attributed.** Raster time is the engine drawing layers; the panel says so instead of showing unrelated Dart code.
+- **Samples are lost for old frames** (the VM keeps a ring buffer); the panel says to pick a newer frame.
+- **Copy for AI**, not an AI integration: the tab builds a plain prompt (numbers, code locations, how to put the fix behind `JankProof.isAfter`). Works with any assistant, sends nothing anywhere. Copying goes through DevTools (`CopyToClipboardExtensionEvent`): an extension's iframe may not reach the clipboard itself.
+- **Budget chip is clickable.** Default is the app's reported rate (on the V2135 the panel can do 90 Hz but Android runs the app at 60: SurfaceFlinger `cur:60`). The pick also words Prove's verdicts; Prove's comparison itself doesn't depend on it.
+- **The slider was replaced with a scrollbar** (owner: "why a slider?"): a thumb the size of the visible part, the usual control for moving through a long timeline.
+- **Chart axis scales to the slowest frame on screen** (rounded up to a grid line). The old cap at 4x the budget cut a 72.9 ms frame off at 66 ms.
+- **Tab icon fixed:** `0xe9e4` is `grid_on_sharp` (hence the grid); now `0xf07ce`, `Icons.troubleshoot` (owner tried `Icons.verified` 0xe699 first) (the speed icon looked like the CPU Profiler's gauge and drew smaller).
+- **Supported refresh rates aren't shown:** Flutter gives an app only its current rate (`Display.refreshRate`). Listing every mode needs Android code (`Display.getSupportedModes`), which would make `jankproof` a plugin with native code in release builds. The budget menu explains this and gives the adb command instead.
