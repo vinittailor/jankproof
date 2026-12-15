@@ -156,3 +156,7 @@ The plugin already bundles copies of the Dart skills, so `dart-lang/skills` is n
 - **Repo run like Flutter's:** CI on every push and pull request (format, analyze with fatal infos, tests on three OSes, extension validation and rebuild, publish dry run), Flutter pinned to 3.41.1 in CI, code owners plus branch rules, publishing only from tags through GitHub's OIDC token with an approval step (no pub.dev password in CI), Dependabot, templates, a security policy with private reporting.
 - **`.pubignore` in `packages/jankproof`** drops the tab's debug symbols and source maps (never loaded) and repeats that folder's `.gitignore` rules, because pub reads only one of the two.
 - **Code of conduct contact:** the maintainer's GitHub profile, not an email; add an email later if the owner wants one.
+
+## 2026-12-15: Dependabot skips SDK-pinned test packages
+
+- **Dependabot ignores `test`, `test_api`, `test_core` and `matcher` for pub.** `flutter_test` pins `test_api` to the SDK's version (0.7.9 on Flutter 3.41.1), so Dependabot's `test` 1.32.0 bump (PR #2) could not resolve. Checked locally: `flutter pub get` fails. These move by hand together with `FLUTTER_VERSION` in CI.

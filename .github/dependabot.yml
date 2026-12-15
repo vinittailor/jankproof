@@ -11,3 +11,11 @@ updates:
     schedule:
       interval: weekly
     labels: [dependencies]
+    # The Flutter SDK pins these through flutter_test, so a newer version
+    # fails to resolve until CI moves to a newer Flutter. Bump them by hand
+    # together with FLUTTER_VERSION in .github/workflows/ci.yaml.
+    ignore:
+      - dependency-name: test
+      - dependency-name: test_api
+      - dependency-name: test_core
+      - dependency-name: matcher
