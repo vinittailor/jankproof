@@ -169,3 +169,10 @@ The plugin already bundles copies of the Dart skills, so `dart-lang/skills` is n
 - **`AGENTS.md` is a public guide** for any contributor's AI assistant. The maintainer's own session rules and machine details moved to `CLAUDE.local.md` (git-ignored; Claude Code loads it automatically). Personal machine details were removed from `docs/`.
 - **`ai/` folder and `llms.txt`** so developers can point their own assistant at JankProof: a Claude Code skill, a tool-agnostic instructions snippet, and a link index in the llmstxt.org format. The MCP README documents only client config formats that were checked.
 - Older entries that mention `packages/jankproof_engine` describe the state at the time; the engine now lives in `packages/jankproof_mcp` (see 2026-12-14).
+
+## 2026-12-16: Logo in the tab, the READMEs and on the web page
+
+- **The tab's header shows the JankProof logo** in place of the plain text name, with one version for light themes and one for dark. It is a PNG asset, so the tab needs no SVG package. Screen readers still read "JankProof".
+- **DevTools' own tab bar keeps the Material icon** (`Icons.troubleshoot`). An extension can only give `materialIconCodePoint` there, so the JankProof J can't be used.
+- **Package READMEs use a banner with its own dark background**, because one transparent logo can't be readable on both light and dark pages. The repository README switches between two logo files by theme.
+- **The extension's `config.yaml` version follows the package** (0.1.0, was 0.0.1).

@@ -1,6 +1,6 @@
 # Project context: JankProof
 
-*Last updated: 2026-12-15. Full state of the project. HANDOFF has the short version; DECISIONS has the reasons.*
+*Last updated: 2026-12-16. Full state of the project. HANDOFF has the short version; DECISIONS has the reasons.*
 
 ## 1. One-line pitch
 
@@ -55,7 +55,7 @@ JankProof/
 ## 5. v0.1 scope
 
 In: build-mode header and Debug guard; frame chart with screen bands; per-screen table; rules R1 UI-bound, R2 raster-bound, R3 both, R4 sustained jank, R5 transition jank, R6 debug guard; leak cards; record/replay with before/after verdict and replay check; CPU-sample attribution per frame ("Where in your code", moved forward from v0.2); MCP server and CLI for AI assistants (`jankproof_mcp`, moved forward).
-Still to do for v0.1: the layer test.
+Still to do: the layer test (planned for v0.1; the maintainer decides whether the first release waits for it).
 Deferred: rebuild counts (v0.2), heap growth and not-GC'd leaks (v0.3), CI check with a baseline branch (later), Sentry import (later).
 
 ## 6. Competitive research (2026-12-05)

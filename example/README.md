@@ -1,17 +1,23 @@
-# jankproof_example
+# JankProof example
 
-A new Flutter project.
+A small app with two slow screens, for trying JankProof:
 
-## Getting Started
+- **The list** wastes about 8 ms building each row, so a fast scroll misses frames on the UI thread.
+- **The detail screen** (tap a row) blurs every line, which is slow to draw on the raster thread. It also takes 0.3 to 1.6 seconds to load, so you can see replays wait for loading.
 
-This project is a starting point for a Flutter application.
+Both have a fast version behind `JankProof.isAfter`.
 
-A few resources to get you started if this is your first Flutter project:
+## Try it
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Use a real phone if you have one, because emulator timings are not like a phone's. From this folder:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```
+flutter run --profile
+```
+
+1. Open the DevTools link it prints and select the **jankproof** tab.
+2. Scroll the list on the device. **Live** shows the slow frames; click one to see which function ran.
+3. In **Prove**, press **Record**, scroll the list and open a row, then press **Stop**.
+4. Press **Prove** and keep the app on screen. You get a verdict for each screen after a few minutes.
+
+To try the same steps with an AI assistant, see [`jankproof_mcp`](../packages/jankproof_mcp/README.md).

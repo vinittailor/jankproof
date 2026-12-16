@@ -1,4 +1,9 @@
-# JankProof
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/jankproof-logo-dark.svg">
+    <img src="docs/images/jankproof-logo-light.svg" alt="JankProof" width="320">
+  </picture>
+</h1>
 
 [![CI](https://github.com/vinittailor/jankproof/actions/workflows/ci.yaml/badge.svg)](https://github.com/vinittailor/jankproof/actions/workflows/ci.yaml)
 [![jankproof on pub.dev](https://img.shields.io/pub/v/jankproof.svg?label=jankproof)](https://pub.dev/packages/jankproof)
@@ -67,7 +72,7 @@ claude mcp add --transport stdio --scope project jankproof -- dart run jankproof
 | `packages/jankproof_devtools/` | Source of the DevTools tab, compiled into `jankproof`. |
 | `example/` | Demo app with a deliberately slow list and a slow detail screen. |
 | `ai/` | Claude Code skill and instructions snippet for using JankProof with an AI assistant. |
-| `docs/` | Roadmap, decisions and [release process](docs/RELEASING.md). |
+| `docs/` | Roadmap, decisions, [release process](docs/RELEASING.md) and logo images. |
 
 ## Contributing
 

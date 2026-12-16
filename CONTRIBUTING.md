@@ -10,7 +10,7 @@ Thanks for helping. This page covers how the repository is laid out, how to run 
 | `packages/jankproof_mcp/` | pub.dev | The engine (`lib/engine.dart`: statistics, verdicts, findings, CPU attribution), the link to a running app (`lib/vm.dart`), and the MCP server and command line for AI assistants. Pure Dart. |
 | `packages/jankproof_devtools/` | no | Source of the DevTools tab (Flutter web). Compiled into `packages/jankproof`. |
 | `example/` | no | Demo app with a deliberately slow list (UI thread) and a slow detail screen (raster thread). |
-| `docs/` | no | Roadmap, decisions, release steps. |
+| `docs/` | no | Roadmap, decisions, release steps, logo images. |
 
 ## Set up
 

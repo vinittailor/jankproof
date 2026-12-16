@@ -6,15 +6,18 @@
 
 - **Phase 2 in progress** (`docs/ROADMAP.md`): getting v0.1 of both packages ready for pub.dev. Phase 0 (feasibility spike, results in `docs/SPIKE_RESULTS.md`) and Phase 1 (real repo) are done.
 - Two packages, both version 0.1.0, not published yet: `jankproof` (app side plus the compiled DevTools tab) and `jankproof_mcp` (engine, VM link, MCP server and CLI). The engine lives in `packages/jankproof_mcp/lib/engine.dart` (sources in `lib/src/engine/`); there is no separate engine package.
-- **Git:** everything is committed and pushed to `github.com/vinittailor/jankproof` (latest: repository hardening and AI-assistant support, pushed 2026-12-16).
+- **Git:** repository hardening and AI-assistant support were pushed on 2026-12-16 (`de3d9b2`). The logo and documentation changes made later that day still need to be committed.
+- **Release check (2026-12-16):** format, analyze, all tests, extension validation and both publish dry runs pass locally. Both names were still free on pub.dev. On `de3d9b2` every CI job passed except `Test (macos-latest)`, which was cancelled without running (it isn't a required check).
+- **Logo (2026-12-16):** in the tab's header (light and dark), the page icon and the READMEs. DevTools' own tab bar only accepts Material icons, so it keeps `Icons.troubleshoot`.
 - Repository hardening (2026-12-15): actions pinned by commit SHA, CI check that the committed tab matches its source, publish workflow checks the tag is on `main` and runs analyze and tests before publishing, release-note categories, public `AGENTS.md` for contributors' assistants, `ai/` folder and `llms.txt` for people using JankProof with an AI assistant.
 
 ## 2. Next tasks, in order
 
-1. **Maintainer: one-time GitHub and pub.dev setup** in `docs/RELEASING.md` "One-time setup" (private vulnerability reporting, `pub.dev` environment with reviewer and tag limits, rulesets, repo description and topics). Must happen before the first release tag.
-2. **The layer test** (Findings): switch opacity, clip and physical-shape layers off for a few seconds and measure the raster change.
+1. **Maintainer: one-time GitHub and pub.dev setup** in `docs/RELEASING.md` "One-time setup" (private vulnerability reporting, `pub.dev` environment with reviewer and tag limits, rulesets, repo description and topics). Must happen before the first release tag. Checked 2026-12-16: private reporting is off, there are no rulesets, and the description and topics are empty.
+2. **Maintainer decides: does 0.1.0 wait for the layer test and item 3, or do they go into the next version?** The READMEs don't promise either.
+   **The layer test** (Findings): switch opacity, clip and physical-shape layers off for a few seconds and measure the raster change.
 3. Merge duplicate R5 cards in Findings.
-4. Example app polish, README review (add the logo: final 2026-12-15, the stepped J is the first letter of the name, light and dark versions; the files are not in the repo yet), pub.dev score check (`dart pub publish --dry-run` passes in CI).
+4. Try the new tab header once in real DevTools. Check the pub.dev score after publishing: `pana` crashes on Windows, so it wasn't run. A screenshot of the tab would help the README.
 5. **Last, just before publishing:** re-check that `jankproof` and `jankproof_mcp` are still free on pub.dev, then the first manual publish (`docs/RELEASING.md`).
 
 ## 3. Done so far

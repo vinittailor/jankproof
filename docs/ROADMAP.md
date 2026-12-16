@@ -1,6 +1,6 @@
 # Roadmap: JankProof
 
-*Last updated: 2026-12-15. The plan from today to the finished product. Product details: `CONTEXT.md`. Reasons: `DECISIONS.md`. Current position: `HANDOFF.md`.*
+*Last updated: 2026-12-16. The plan from today to the finished product. Product details: `CONTEXT.md`. Reasons: `DECISIONS.md`. Current position: `HANDOFF.md`.*
 
 ## The end product
 
@@ -41,7 +41,7 @@ Throwaway prototype, kept outside this repository (results in `docs/SPIKE_RESULT
 2. [x] App-side package: frame timings, `NavigatorObserver`, record/replay, leak tracking via `FlutterMemoryAllocations`, all stripped in release builds. Done 2026-12-06 (28 tests; verified end to end on Windows; release build checked).
 3. DevTools tab: **Live** view, **Findings** view (including the layer test), **Prove** view. Live, Findings and Prove done 2026-12-06 (Prove verified end to end on Windows and on a real Android phone 2026-12-14); layer test still to do.
 4. Debug-mode guard, refresh-rate budget, hot-restart handling, emulator warning, "app not visible / no frames" error.
-5. README, example app, pub.dev score check.
+5. README, example app, pub.dev score check. READMEs, logo and example guide done 2026-12-16.
 6. **Pre-publish gate (done last):** re-check that `jankproof` and `jankproof_mcp` are still free on pub.dev; [x] validate on at least one real Android phone (raster detection, passed 2026-12-14); `dart pub publish --dry-run` (runs in CI).
 
 **Exit test:** a developer new to the tool finds and proves a fix on the example app in under 10 minutes, on a real phone.

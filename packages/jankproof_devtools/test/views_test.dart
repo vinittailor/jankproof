@@ -24,6 +24,28 @@ void main() {
     return (live, prove);
   }
 
+  for (final (brightness, file) in [
+    (Brightness.light, 'assets/logo-light.png'),
+    (Brightness.dark, 'assets/logo-dark.png'),
+  ]) {
+    testWidgets('The header shows the ${brightness.name} logo', (tester) async {
+      final link = FakeLink();
+      final live = LiveController(link, profileInfo);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          home: Scaffold(
+            body: StatusBar(info: profileInfo, live: live),
+          ),
+        ),
+      );
+      final image = tester.widget<Image>(find.byType(Image));
+      expect((image.image as AssetImage).assetName, file);
+      expect(find.bySemanticsLabel('JankProof'), findsOneWidget);
+      live.dispose();
+    });
+  }
+
   testWidgets('Live shows the chart and the per-screen table', (tester) async {
     final link = FakeLink();
     final (live, _) = await pumpTabs(tester, link);

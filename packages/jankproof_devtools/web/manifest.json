@@ -1,11 +1,11 @@
 {
-    "name": "jankproof_devtools",
-    "short_name": "jankproof_devtools",
+    "name": "JankProof",
+    "short_name": "JankProof",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#1F7556",
+    "theme_color": "#1F7556",
+    "description": "The JankProof tab for Flutter DevTools.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -21,7 +21,7 @@ JankProof finds jank in a Flutter app, shows which of the app's functions ran du
 | `packages/jankproof_mcp/` | **Published.** Pure Dart. The engine (`lib/engine.dart`, sources in `lib/src/engine/`: statistics, paired comparison, warm-up, replay check, rules, CPU attribution, verdict wording; all maths and wording live here, never in the UI), the link to a running app (`lib/vm.dart`: `VmAppLink`, `ProveSession`), and the MCP server and CLI (`bin/jankproof_mcp.dart`, `lib/src/tools.dart`). The tab compiles `engine.dart` and `vm.dart` in. |
 | `example/` | Demo app using the full API (`JankProof.wrap`, `observer`, `track`, `isAfter`), with a deliberately slow list (UI thread) and a slow detail screen (raster thread). |
 | `ai/` | Material for people who use JankProof with an AI assistant in their own app: a Claude Code skill and an instructions snippet. |
-| `docs/` | Roadmap, context, decision log, spike results, release steps. |
+| `docs/` | Roadmap, context, decision log, spike results, release steps. `docs/images/` has the logo and the banner the package READMEs load from `main`, so don't rename those files. |
 
 ## 3. Product principles (never break these)
 
@@ -42,6 +42,7 @@ JankProof finds jank in a Flutter app, shows which of the app's functions ran du
 - Compare **per screen** (`proveEachScreen`): unchanged screens dilute a fix when the whole scenario is compared.
 - CPU attribution: `VmService.getCpuSamples(isolateId, vsyncStartMicros, uiMicros + 1500)` gives that frame's samples (same clock as `FrameTiming`), with `file:///` paths and lines in profile mode. Verified on a real Android phone on 2026-12-14.
 - Detect emulators (warn: timings are not phone-like) and "app not visible / no frames" (0x0 window).
+- The icon in DevTools' own tab bar can only be a Material icon (`materialIconCodePoint` in `extension/devtools/config.yaml`). The logo is shown in the tab's header instead.
 - DevTools extension: `devtools_extensions` 0.5.1 and `devtools_app_shared` 0.5.1 work with Flutter 3.41.1.
 
 ## 5. Commands

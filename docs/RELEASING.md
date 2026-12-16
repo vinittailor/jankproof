@@ -58,7 +58,7 @@ Do these in order. Steps 1 to 3 must be done **before the first release tag is p
 
 ### pub.dev
 
-1. Publish version 0.1.0 of each package once by hand (pub.dev only allows automated publishing for a package that exists). From the repository root:
+1. Commit and push everything first: the package READMEs load their banner from `docs/images/` on `main`. Then publish version 0.1.0 of each package once by hand (pub.dev only allows automated publishing for a package that exists). A published version can't be changed or removed later, only retracted. From the repository root:
 
    ```bash
    (cd packages/jankproof && flutter pub publish)

@@ -4,8 +4,8 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:jankproof/jankproof.dart';
 
-/// JankProof example app. Later in Phase 2 it gets deliberately janky
-/// screens (heavy build, heavy raster, a leaked controller, slow loading).
+/// JankProof example app: a list whose rows are slow to build (UI thread)
+/// and a detail screen that is slow to draw (raster thread).
 void main() => runApp(JankProof.wrap(const ExampleApp()));
 
 class ExampleApp extends StatelessWidget {

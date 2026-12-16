@@ -95,7 +95,7 @@ class StatusBar extends StatelessWidget {
         runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text('JankProof', style: Theme.of(context).textTheme.titleMedium),
+          const _Logo(),
           _Chip(
             debug ? 'Debug mode: timings not real' : 'Profile mode',
             color: debug ? colors.error : colors.primary,
@@ -112,6 +112,26 @@ class StatusBar extends StatelessWidget {
               color: colors.tertiary,
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The JankProof logo in the version made for the current theme.
+class _Logo extends StatelessWidget {
+  const _Logo();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Image.asset(
+        dark ? 'assets/logo-dark.png' : 'assets/logo-light.png',
+        width: 128,
+        height: 27.25,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: 'JankProof',
       ),
     );
   }

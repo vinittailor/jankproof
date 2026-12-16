@@ -1,5 +1,7 @@
 # JankProof
 
+![JankProof: find Flutter jank, prove your fix worked](https://raw.githubusercontent.com/vinittailor/jankproof/main/docs/images/jankproof-banner.png)
+
 [![pub package](https://img.shields.io/pub/v/jankproof.svg)](https://pub.dev/packages/jankproof)
 [![CI](https://github.com/vinittailor/jankproof/actions/workflows/ci.yaml/badge.svg)](https://github.com/vinittailor/jankproof/actions/workflows/ci.yaml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/vinittailor/jankproof/blob/main/LICENSE)
