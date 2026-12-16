@@ -1,8 +1,7 @@
 name: jankproof_mcp
 description: >-
-  Lets AI coding assistants (Claude Code, Cursor, Copilot, any MCP client)
-  find Flutter jank, see which function caused it, and prove a fix by
-  replaying the same interaction before and after. Uses JankProof.
+  MCP server and CLI that let AI coding assistants find Flutter jank, name
+  the slow function and prove a fix by replaying an interaction before and after.
 version: 0.1.0
 homepage: https://github.com/vinittailor/jankproof
 repository: https://github.com/vinittailor/jankproof

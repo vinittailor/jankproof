@@ -56,6 +56,20 @@ class ProveController extends ChangeNotifier {
   final List<String> warnings = [];
 
   ProveSession? _session;
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    // Replies from the app can arrive after the tab was closed.
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _session?.cancel();
+    super.dispose();
+  }
 
   /// Why Prove can't run on this app, or null when it can.
   String? get blockedReason {
@@ -83,6 +97,14 @@ class ProveController extends ChangeNotifier {
       results = null;
       phase = ProvePhase.recording;
     });
+  }
+
+  /// The app was already recording when the tab connected (the tab was
+  /// reloaded mid-recording): show Stop so the user can finish it.
+  void resumeRecording() {
+    if (phase != ProvePhase.idle) return;
+    phase = ProvePhase.recording;
+    notifyListeners();
   }
 
   Future<void> stopRecording() async {

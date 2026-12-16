@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 
 /// Finds objects created on a screen and never disposed after the screen
 /// closed: controllers, notifiers, animation controllers and anything else
@@ -57,10 +58,59 @@ class LeakWatcher {
     }
   }
 
+  /// Screens closed and waiting for their check.
+  final List<(Object, String)> _pending = [];
+
+  /// Closed screens still waiting for their check (for tests).
+  @visibleForTesting
+  int get pendingChecks => _pending.length;
+
   /// Call when [screen] (the object [currentScreen] returned for it) has
   /// closed for good. After [grace], reports what it left behind.
+  ///
+  /// Inside `flutter test` no timer is started, because a timer still
+  /// pending when a test ends fails that test: the app's own widget tests
+  /// must keep passing with `JankProof.observer()` installed. Leak checks
+  /// are for running apps.
   void screenClosed(Object screen, String name) {
-    Timer(grace, () => check(screen, name));
+    if (!_started) return;
+    _pending.add((screen, name));
+    if (_inFlutterTest) return;
+    Timer(grace, () {
+      _pending.removeWhere((p) => identical(p.$1, screen));
+      check(screen, name);
+    });
+  }
+
+  /// Runs the checks still waiting (tests only: in an app a timer runs
+  /// each one after [grace]).
+  @visibleForTesting
+  void checkPending() {
+    final pending = List.of(_pending);
+    _pending.clear();
+    for (final (screen, name) in pending) {
+      check(screen, name);
+    }
+  }
+
+  /// Drops what was created on [screens] without reporting it, for an app
+  /// reset (JankProof throws those screens away itself).
+  void forget(Iterable<Object> screens) {
+    final gone = screens.toList();
+    if (gone.isEmpty) return;
+    bool isGone(Object s) => gone.any((g) => identical(g, s));
+    _live.removeWhere((_, c) => isGone(c.screen));
+    _pending.removeWhere((p) => isGone(p.$1));
+  }
+
+  /// True under flutter_test's bindings (widget and integration tests).
+  static bool get _inFlutterTest {
+    try {
+      final binding = WidgetsBinding.instance.runtimeType.toString();
+      return binding.contains('TestWidgetsFlutterBinding');
+    } catch (_) {
+      return false; // no binding yet: not a widget test
+    }
   }
 
   /// Reports objects created while [screen] was open and still not

@@ -5,19 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:jankproof_mcp/engine.dart';
 
-const uiColor = Color(0xFF4A90D9);
-const rasterColor = Color(0xFF2BB3A3);
-const jankColor = Color(0xFFE5484D);
-
-/// Colours for screen bands under the chart.
-const screenPalette = [
-  Color(0xFF8E7CC3),
-  Color(0xFFE69138),
-  Color(0xFF6AA84F),
-  Color(0xFFC27BA0),
-  Color(0xFF3D85C6),
-  Color(0xFFBF9000),
-];
+import 'palette.dart';
 
 /// UI and raster time per frame against the budget line, with a ms axis,
 /// a time axis and a strip showing which screen was open.
@@ -162,6 +150,7 @@ class FrameChartState extends State<FrameChart> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ink = theme.colorScheme.onSurface;
+    final palette = JankPalette.of(context);
     final begin = _begin, end = _end;
     final shown = _f.sublist(begin, end);
     final selected = _selectedIndex;
@@ -235,16 +224,26 @@ class FrameChartState extends State<FrameChart> {
                   },
                   child: MouseRegion(
                     cursor: SystemMouseCursors.click,
-                    child: CustomPaint(
-                      key: const ValueKey('frame-chart-paint'),
-                      size: Size.infinite,
-                      painter: _FramePainter(
-                        frames: shown,
-                        span: _span,
-                        budget: widget.budget,
-                        ink: ink,
-                        selected: selected == null ? null : selected - begin,
-                        firstStart: len == 0 ? 0 : _f.first.startMicros,
+                    child: Semantics(
+                      container: true,
+                      label: describeChart(
+                        shown,
+                        widget.budget,
+                        selected: selected == null ? null : _f[selected],
+                        selectedNumber: selected == null ? null : selected + 1,
+                      ),
+                      child: CustomPaint(
+                        key: const ValueKey('frame-chart-paint'),
+                        size: Size.infinite,
+                        painter: _FramePainter(
+                          frames: shown,
+                          span: _span,
+                          budget: widget.budget,
+                          ink: ink,
+                          palette: palette,
+                          selected: selected == null ? null : selected - begin,
+                          firstStart: len == 0 ? 0 : _f.first.startMicros,
+                        ),
                       ),
                     ),
                   ),
@@ -277,6 +276,34 @@ class FrameChartState extends State<FrameChart> {
       ],
     );
   }
+}
+
+/// What the chart shows, in words, for screen readers.
+@visibleForTesting
+String describeChart(
+  List<FrameSample> shown,
+  FrameBudget budget, {
+  FrameSample? selected,
+  int? selectedNumber,
+}) {
+  if (shown.isEmpty) return 'Frame chart: no frames yet.';
+  final janky = shown.where((f) => f.isJanky(budget)).length;
+  final worst = shown.fold<double>(
+    0,
+    (m, f) => math.max(m, math.max(f.uiMs, f.rasterMs)),
+  );
+  final text = StringBuffer(
+    'Frame chart: ${shown.length} frames shown, $janky over the '
+    '${budget.ms.toStringAsFixed(2)} ms budget, slowest '
+    '${worst.toStringAsFixed(1)} ms.',
+  );
+  if (selected != null) {
+    text.write(
+      ' Selected frame $selectedNumber: UI ${selected.uiMs.toStringAsFixed(2)} '
+      'ms, raster ${selected.rasterMs.toStringAsFixed(2)} ms.',
+    );
+  }
+  return text.toString();
 }
 
 class _Toolbar extends StatelessWidget {
@@ -516,6 +543,8 @@ class _FrameDetailsState extends State<FrameDetails> {
     }
 
     String ms(double v) => '${v.toStringAsFixed(2)} ms';
+    final palette = JankPalette.of(context);
+    final jankColor = palette.jank;
     final headline = !over
         ? 'Within budget, ${ms(limit - worst)} to spare.'
         : 'Over budget by ${ms(worst - limit)} on the '
@@ -605,8 +634,8 @@ class _FrameDetailsState extends State<FrameDetails> {
             Wrap(
               runSpacing: 4,
               children: [
-                value('UI', f.uiMs, uiColor, uiOver),
-                value('Raster', f.rasterMs, rasterColor, rasterOver),
+                value('UI', f.uiMs, palette.ui, uiOver),
+                value('Raster', f.rasterMs, palette.raster, rasterOver),
                 Text(
                   'Budget ${ms(limit)} (${budget.refreshHz.round()} Hz)',
                   style: const TextStyle(fontSize: 12),
@@ -617,10 +646,7 @@ class _FrameDetailsState extends State<FrameDetails> {
             Text(
               headline,
               style: over
-                  ? const TextStyle(
-                      color: jankColor,
-                      fontWeight: FontWeight.w600,
-                    )
+                  ? TextStyle(color: jankColor, fontWeight: FontWeight.w600)
                   : null,
             ),
             if (run > 1)
@@ -752,7 +778,7 @@ class _CodeSection extends StatelessWidget {
                           width: 80,
                           child: LinearProgressIndicator(
                             value: s.sharePct / 100,
-                            color: uiColor,
+                            color: JankPalette.of(context).ui,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -802,6 +828,7 @@ class _FramePainter extends CustomPainter {
     required this.span,
     required this.budget,
     required this.ink,
+    required this.palette,
     required this.selected,
     required this.firstStart,
   });
@@ -814,6 +841,7 @@ class _FramePainter extends CustomPainter {
   final int span;
   final FrameBudget budget;
   final Color ink;
+  final JankPalette palette;
   final int? selected;
   final int firstStart;
 
@@ -874,22 +902,22 @@ class _FramePainter extends CustomPainter {
       }
       canvas.drawRect(
         Rect.fromLTRB(x, y(f.uiMs), x + slot * 0.45, chartH),
-        Paint()..color = f.uiMs > budget.ms ? jankColor : uiColor,
+        Paint()..color = f.uiMs > budget.ms ? palette.jank : palette.ui,
       );
       canvas.drawRect(
         Rect.fromLTRB(x + slot * 0.5, y(f.rasterMs), x + slot * 0.95, chartH),
-        Paint()..color = f.rasterMs > budget.ms ? jankColor : rasterColor,
+        Paint()..color = f.rasterMs > budget.ms ? palette.jank : palette.raster,
       );
       if (math.max(f.uiMs, f.rasterMs) > top) {
         // Off the chart: a marker at the top.
         canvas.drawRect(
           Rect.fromLTWH(x, 0, math.max(slot * 0.95, 1), 3),
-          Paint()..color = jankColor,
+          Paint()..color = palette.jank,
         );
       }
       final color = screens.putIfAbsent(
         f.route,
-        () => screenPalette[screens.length % screenPalette.length],
+        () => palette.screens[screens.length % palette.screens.length],
       );
       canvas.drawRect(
         Rect.fromLTWH(x, chartH + 4, math.max(slot, 1), _strip),

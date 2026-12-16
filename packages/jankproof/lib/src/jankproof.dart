@@ -20,6 +20,16 @@ abstract final class JankProof {
   /// Starts JankProof: frame timings, screen tracking, leak tracking (Debug
   /// only), recording and replay, and automatic HTTP loading detection
   /// unless [trackHttp] is false. [wrap] and [observer] call this for you.
+  ///
+  /// Only the first call counts. [observer] starts JankProof with the
+  /// defaults, so to turn HTTP tracking off, call `init(trackHttp: false)`
+  /// or `wrap(..., trackHttp: false)` before `runApp`.
+  ///
+  /// HTTP tracking wraps `HttpOverrides.global`. If your app sets its own
+  /// `HttpOverrides.global`, do it before this call: setting it afterwards
+  /// replaces JankProof's and tracking stops (the DevTools tab is told).
+  /// On the web there is no `dart:io`, so HTTP requests are never tracked
+  /// automatically; use [track].
   static void init({bool trackHttp = true}) {
     if (kReleaseMode) return;
     // init runs before runApp (inside JankProof.wrap), so the binding that
@@ -39,6 +49,8 @@ abstract final class JankProof {
 
   /// Tells JankProof which screen is open, so findings name the screen.
   /// Give each navigator its own: `navigatorObservers: [JankProof.observer()]`.
+  /// Calling it inside `build` is fine: screens are tracked per navigator,
+  /// so a new observer after a rebuild carries on where the old one was.
   /// Name your routes (`RouteSettings(name: ...)`, or use a router that
   /// does) to see readable screen names.
   static NavigatorObserver observer() {
@@ -48,8 +60,9 @@ abstract final class JankProof {
   }
 
   /// Counts [work] as loading, so replays wait for it before the next
-  /// gesture. HTTP requests through `dart:io` are counted automatically;
-  /// use this for anything else (a database query, a platform channel).
+  /// gesture. HTTP requests through `dart:io` are counted automatically
+  /// (not on the web); use this for anything else (a database query, a
+  /// platform channel, a request on the web).
   static Future<T> track<T>(Future<T> work) {
     if (kReleaseMode) return work;
     return JankProofRuntime.instance.readiness.track(work);

@@ -27,6 +27,8 @@ class PairedComparison {
     ];
   }
 
+  /// Compares [before] and [after], one value per pair in run order.
+  /// Pairs whose change can't be computed (a zero "before") are left out.
   factory PairedComparison.of(List<double> before, List<double> after) {
     if (before.length != after.length) {
       throw ArgumentError('before and after must have one value per pair');
@@ -45,9 +47,21 @@ class PairedComparison {
 
   /// Change of each pair in percent. Negative is faster.
   final List<double> changesPct;
+
+  /// The typical change in percent. Negative is faster.
   final double medianChangePct;
-  final double beforeMedian, afterMedian;
-  final int faster, slower;
+
+  /// Median of the "before" values.
+  final double beforeMedian;
+
+  /// Median of the "after" values.
+  final double afterMedian;
+
+  /// Pairs where "after" was faster.
+  final int faster;
+
+  /// Pairs where "after" was slower.
+  final int slower;
 
   /// Sign-test p-value: how likely a split this lopsided is by chance.
   late final double pValue;
@@ -57,10 +71,13 @@ class PairedComparison {
   /// already ignores them.
   late final List<int> outlierPairs;
 
+  /// Pairs compared.
   int get pairs => changesPct.length;
 }
 
+/// When a before/after difference counts as a verdict.
 class ProvePolicy {
+  /// A policy; the defaults are the ones the tab and MCP server use.
   const ProvePolicy({
     this.minPairs = 6,
     this.minEffectPct = 3,
@@ -77,17 +94,34 @@ class ProvePolicy {
   /// can't feel them and they're within build-to-build noise.
   final double minEffectPct;
 
+  /// A change counts only when the sign test's p-value is below this.
   final double maxPValue;
 
   /// Mention runs whose frame count is this far from the typical run.
   final double frameCountNotePct;
 
+  /// How strict the replay check is.
   final ReplayCheckPolicy replayCheck;
 }
 
-enum ProveStatus { improved, regressed, noClearChange, cannotCompare }
+/// The kind of answer a Prove gives.
+enum ProveStatus {
+  /// "After" is clearly faster.
+  improved,
 
+  /// "After" is clearly slower.
+  regressed,
+
+  /// No change bigger than run-to-run noise.
+  noClearChange,
+
+  /// The replays didn't match, or too few pairs were usable: no verdict.
+  cannotCompare,
+}
+
+/// The answer for one scenario or screen.
 class ProveResult {
+  /// A result; normally made by [prove].
   const ProveResult({
     required this.status,
     required this.headline,
@@ -100,6 +134,7 @@ class ProveResult {
     required this.evidence,
   });
 
+  /// The kind of answer.
   final ProveStatus status;
 
   /// The metric the verdict is about: the p90 of the thread (UI or raster)
@@ -111,12 +146,17 @@ class ProveResult {
   /// Empty when [status] is [ProveStatus.cannotCompare].
   final Map<Metric, PairedComparison> comparisons;
 
+  /// What the replay check found, if anything.
   final List<ReplayIssue> issues;
 
   /// Things worth knowing that don't change the verdict.
   final List<String> notes;
 
-  final int pairsUsed, pairsDropped;
+  /// Pairs the verdict is based on.
+  final int pairsUsed;
+
+  /// Pairs the replay check left out.
+  final int pairsDropped;
 
   /// One or two plain-English sentences: the answer.
   final String verdict;
@@ -340,9 +380,13 @@ String _pct(double v) =>
 
 /// One replay's frames (each labelled with its screen) and trace.
 class ReplayFrames {
+  /// One replay.
   const ReplayFrames({required this.frames, required this.trace});
 
+  /// The frames drawn, each with its screen.
   final List<FrameSample> frames;
+
+  /// What the replay did.
   final ReplayTrace trace;
 }
 

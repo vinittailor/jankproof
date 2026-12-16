@@ -9,36 +9,65 @@ import 'session.dart';
 /// What a tool answers: text for the assistant, plus the same facts as
 /// data, and whether it failed.
 class ToolResult {
+  /// An answer; [data] is sent as MCP `structuredContent`.
   const ToolResult(this.text, {this.data, this.isError = false});
+
+  /// A failed call explained by [text].
   const ToolResult.error(this.text) : data = null, isError = true;
 
+  /// The answer in plain English for the assistant.
   final String text;
+
+  /// The same facts as JSON-friendly data, or null.
   final Map<String, Object?>? data;
+
+  /// True when the call failed.
   final bool isError;
 }
 
 /// A running tool call: report progress, see if the client cancelled.
 class ToolContext {
+  /// A context that sends progress to [onProgress], if given.
   ToolContext({this.onProgress});
 
+  /// Receives progress text and a fraction from 0 to 1.
   final void Function(String text, double fraction)? onProgress;
   final _cancel = <void Function()>[];
-  bool cancelled = false;
+  final _cancelled = Completer<void>();
 
-  void progress(String text, double fraction) =>
-      onProgress?.call(text, fraction);
+  /// True once [cancel] was called.
+  bool get cancelled => _cancelled.isCompleted;
 
-  void onCancel(void Function() f) => _cancel.add(f);
+  /// Completes when [cancel] is called.
+  Future<void> get whenCancelled => _cancelled.future;
 
+  /// Reports progress (nothing after a cancel).
+  void progress(String text, double fraction) {
+    if (!cancelled) onProgress?.call(text, fraction);
+  }
+
+  /// Runs [f] when the call is cancelled (at once if it already was).
+  void onCancel(void Function() f) {
+    if (cancelled) {
+      f();
+    } else {
+      _cancel.add(f);
+    }
+  }
+
+  /// Cancels the call. Calling it again does nothing.
   void cancel() {
-    cancelled = true;
+    if (cancelled) return;
+    _cancelled.complete();
     for (final f in _cancel) {
       f();
     }
   }
 }
 
+/// One tool: its MCP name, description, argument schema and what it does.
 class ToolDef {
+  /// A tool.
   const ToolDef({
     required this.name,
     required this.description,
@@ -46,14 +75,20 @@ class ToolDef {
     required this.run,
   });
 
+  /// The MCP tool name, such as `slow_frames`.
   final String name;
+
+  /// What the tool does, for the assistant.
   final String description;
 
   /// JSON Schema properties of the arguments (all optional).
   final Map<String, Object?> properties;
+
+  /// Runs the tool. Should answer with a [ToolResult], not throw.
   final Future<ToolResult> Function(Map<String, Object?> args, ToolContext ctx)
   run;
 
+  /// The tool as `tools/list` describes it.
   Map<String, Object?> get schema => {
     'name': name,
     'description': description,
@@ -99,8 +134,38 @@ Workflow:
    If not, say so; don't claim an improvement the numbers don't show.
 ''';
 
+String? _string(Map<String, Object?> args, String key) {
+  final v = args[key];
+  if (v == null || v is String) return v as String?;
+  throw _Stop('"$key" must be a string, not $v.');
+}
+
+num? _number(Map<String, Object?> args, String key) {
+  final v = args[key];
+  if (v == null || v is num) return v as num?;
+  throw _Stop('"$key" must be a number, not "$v".');
+}
+
 /// The tools an assistant can call.
+///
+/// Tools that change the session (start_app, restart_app, stop_app,
+/// connect, record_start, record_stop, slow_frames, prove) run one at a
+/// time, in the order they were called, so two start_app calls can't both
+/// start an app. status always answers at once.
 List<ToolDef> jankProofTools(AgentSession s) {
+  var queue = Future<void>.value();
+  Future<ToolResult> Function(Map<String, Object?>, ToolContext) oneAtATime(
+    Future<ToolResult> Function(Map<String, Object?>, ToolContext) run,
+  ) => (args, ctx) {
+    final result = queue.then<ToolResult>(
+      (_) => ctx.cancelled
+          ? Future.value(const ToolResult('Cancelled before it started.'))
+          : run(args, ctx),
+    );
+    queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  };
+
   Future<ToolResult> guarded(Future<ToolResult> Function() body) async {
     try {
       return await body();
@@ -204,15 +269,23 @@ List<ToolDef> jankProofTools(AgentSession s) {
           'description': 'The Flutter app folder. Default: the current one.',
         },
       },
-      run: (args, ctx) => guarded(() async {
-        ctx.progress('Building and starting the app in profile mode', 0);
-        if (s.app != null) await s.stopApp();
-        await s.startApp(
-          device: args['device'] as String?,
-          projectDir: args['project_dir'] as String?,
-        );
-        return ToolResult(statusText(), data: infoData());
-      }),
+      run: oneAtATime(
+        (args, ctx) => guarded(() async {
+          final device = _string(args, 'device');
+          final dir = _string(args, 'project_dir');
+          // Check before stopping anything.
+          if (device != null) checkDeviceId(device);
+          if (dir != null) resolveProjectDir(dir);
+          ctx.progress('Building and starting the app in profile mode', 0);
+          if (s.app != null) await s.stopApp();
+          await s.startApp(
+            device: device,
+            projectDir: dir,
+            cancelled: ctx.whenCancelled,
+          );
+          return ToolResult(statusText(), data: infoData());
+        }),
+      ),
     ),
     ToolDef(
       name: 'restart_app',
@@ -220,22 +293,26 @@ List<ToolDef> jankProofTools(AgentSession s) {
           'Stop the app and build and run it again in profile mode, to pick '
           'up code changes (profile builds cannot hot reload).',
       properties: const {},
-      run: (args, ctx) => guarded(() async {
-        ctx.progress('Rebuilding and restarting the app', 0);
-        await s.stopApp();
-        await s.startApp();
-        return ToolResult(statusText(), data: infoData());
-      }),
+      run: oneAtATime(
+        (args, ctx) => guarded(() async {
+          ctx.progress('Rebuilding and restarting the app', 0);
+          await s.stopApp();
+          await s.startApp(cancelled: ctx.whenCancelled);
+          return ToolResult(statusText(), data: infoData());
+        }),
+      ),
     ),
     ToolDef(
       name: 'stop_app',
       description: 'Stop the app this server started and disconnect.',
       properties: const {},
-      run: (args, ctx) => guarded(() async {
-        final had = s.app != null;
-        await s.stopApp();
-        return ToolResult(had ? 'Stopped the app.' : 'Disconnected.');
-      }),
+      run: oneAtATime(
+        (args, ctx) => guarded(() async {
+          final had = s.app != null;
+          await s.stopApp();
+          return ToolResult(had ? 'Stopped the app.' : 'Disconnected.');
+        }),
+      ),
     ),
     ToolDef(
       name: 'connect',
@@ -249,12 +326,34 @@ List<ToolDef> jankProofTools(AgentSession s) {
           'description': 'For example http://127.0.0.1:52201/AbCd=/',
         },
       },
-      run: (args, ctx) => guarded(() async {
-        final uri = args['vm_uri'] as String?;
-        if (uri == null || uri.isEmpty) throw _Stop('Give vm_uri.');
-        await s.connect(uri);
-        return ToolResult(statusText(), data: infoData());
-      }),
+      run: oneAtATime(
+        (args, ctx) => guarded(() async {
+          final uri = _string(args, 'vm_uri');
+          if (uri == null || uri.trim().isEmpty) throw _Stop('Give vm_uri.');
+          final String ws;
+          try {
+            ws = normalizeVmUri(uri);
+          } on FormatException catch (e) {
+            throw _Stop(
+              '"$uri" is not a VM service address (${e.message}). Use the '
+              'address `flutter run` prints, for example '
+              'http://127.0.0.1:52201/AbCd=/',
+            );
+          }
+          await s.connect(ws);
+          final host = Uri.parse(ws).host;
+          final remote = !isLoopbackHost(host);
+          final warning = remote
+              ? 'Warning: $host is not this computer. A VM service address '
+                    'gives full control of the app, so only connect over a '
+                    'network you trust.'
+              : null;
+          return ToolResult(
+            [statusText(), ?warning].join('\n'),
+            data: {...infoData(), 'warning': ?warning},
+          );
+        }),
+      ),
     ),
     ToolDef(
       name: 'status',
@@ -271,38 +370,42 @@ List<ToolDef> jankProofTools(AgentSession s) {
           'slow interaction on the device and to tell you when done; then '
           'call record_stop.',
       properties: const {},
-      run: (args, ctx) => guarded(() async {
-        final (link, _) = need(deep: true);
-        await link.recordStart();
-        return const ToolResult(
-          'Recording. The app restarted on its first screen. Ask the user to '
-          'do the interaction now (for example: scroll the list, open the '
-          'slow screen, go back), and to tell you when they are done. Then '
-          'call record_stop.',
-        );
-      }),
+      run: oneAtATime(
+        (args, ctx) => guarded(() async {
+          final (link, _) = need(deep: true);
+          await link.recordStart();
+          return const ToolResult(
+            'Recording. The app restarted on its first screen. Ask the user to '
+            'do the interaction now (for example: scroll the list, open the '
+            'slow screen, go back), and to tell you when they are done. Then '
+            'call record_stop.',
+          );
+        }),
+      ),
     ),
     ToolDef(
       name: 'record_stop',
       description: 'Stop recording and save it for slow_frames and prove.',
       properties: const {},
-      run: (args, ctx) => guarded(() async {
-        final (link, _) = need(deep: true);
-        final rec = await link.recordStop();
-        if (rec.inputCount == 0) {
-          throw _Stop(
-            'The recording has no touches. Call record_start again and ask '
-            'the user to interact with the app on the device.',
+      run: oneAtATime(
+        (args, ctx) => guarded(() async {
+          final (link, _) = need(deep: true);
+          final rec = await link.recordStop();
+          if (rec.inputCount == 0) {
+            throw _Stop(
+              'The recording has no touches. Call record_start again and ask '
+              'the user to interact with the app on the device.',
+            );
+          }
+          s.saveRecording(rec);
+          return ToolResult(
+            'Saved ${rec.inputCount} inputs over '
+            '${(rec.duration.inMilliseconds / 1000).toStringAsFixed(1)} s'
+            '${rec.screensOpened.isEmpty ? '' : ', opening ${rec.screensOpened.join(', ')}'}, '
+            'to ${s.recordingFile.path}. Next: slow_frames.',
           );
-        }
-        s.saveRecording(rec);
-        return ToolResult(
-          'Saved ${rec.inputCount} inputs over '
-          '${(rec.duration.inMilliseconds / 1000).toStringAsFixed(1)} s'
-          '${rec.screensOpened.isEmpty ? '' : ', opening ${rec.screensOpened.join(', ')}'}, '
-          'to ${s.recordingFile.path}. Next: slow_frames.',
-        );
-      }),
+        }),
+      ),
     ),
     ToolDef(
       name: 'slow_frames',
@@ -329,38 +432,47 @@ List<ToolDef> jankProofTools(AgentSession s) {
           'description': 'How many slow frames to explain (default 5).',
         },
       },
-      run: (args, ctx) => guarded(() async {
-        final (link, info) = need(profile: true);
-        final rec = info.deepMode ? s.loadRecording() : null;
-        final List<FrameSample> frames;
-        final String source;
-        if (rec != null) {
-          final side = args['side'] as String? ?? 'before';
-          ctx.progress('Replaying the recording ("$side")', 0);
-          frames = (await link.replay(rec, side: side)).frames;
-          source = 'one replay of the saved recording ("$side" side)';
-        } else {
-          final seconds = (args['seconds'] as num?)?.toDouble() ?? 8;
-          ctx.progress('Watching live frames for ${seconds.round()} s', 0);
-          final got = <FrameSample>[];
-          final sub = link.frames.listen(got.addAll);
-          await Future<void>.delayed(
-            Duration(milliseconds: (seconds * 1000).round()),
-          );
-          await sub.cancel();
-          frames = got;
-          source =
-              '${seconds.round()} s of live frames (no recording; the user had '
-              'to interact meanwhile)';
-        }
-        return _slowFramesReport(
-          link,
-          info,
-          frames,
-          source,
-          top: (args['top'] as num?)?.toInt() ?? 5,
-        );
-      }),
+      run: oneAtATime(
+        (args, ctx) => guarded(() async {
+          final (link, info) = need(profile: true);
+          final side = _string(args, 'side') ?? 'before';
+          if (side != 'before' && side != 'after') {
+            throw _Stop('"side" must be "before" or "after".');
+          }
+          final seconds = (_number(args, 'seconds') ?? 8).toDouble();
+          if (!(seconds > 0 && seconds <= 600)) {
+            throw _Stop('"seconds" must be more than 0 and at most 600.');
+          }
+          final top = (_number(args, 'top') ?? 5).toInt().clamp(1, 50);
+          final rec = info.deepMode ? s.loadRecording() : null;
+          final List<FrameSample> frames;
+          final String source;
+          if (rec != null) {
+            ctx.progress('Replaying the recording ("$side")', 0);
+            frames = (await link.replay(rec, side: side)).frames;
+            source = 'one replay of the saved recording ("$side" side)';
+          } else {
+            ctx.progress('Watching live frames for ${seconds.round()} s', 0);
+            final got = <FrameSample>[];
+            final sub = link.frames.listen(got.addAll);
+            await Future.any([
+              Future<void>.delayed(
+                Duration(milliseconds: (seconds * 1000).round()),
+              ),
+              ctx.whenCancelled,
+            ]);
+            await sub.cancel();
+            frames = got;
+            source =
+                '${seconds.round()} s of live frames (no recording; the user had '
+                'to interact meanwhile)';
+          }
+          if (ctx.cancelled) {
+            return const ToolResult('slow_frames was cancelled.');
+          }
+          return _slowFramesReport(link, info, frames, source, top: top);
+        }),
+      ),
     ),
     ToolDef(
       name: 'prove',
@@ -372,32 +484,35 @@ List<ToolDef> jankProofTools(AgentSession s) {
       properties: {
         'pairs': {
           'type': 'integer',
-          'description': 'Before/after pairs (default 10, at least 6).',
+          'description':
+              'Before/after pairs (default 10, at least 6, at most 100).',
         },
       },
-      run: (args, ctx) => guarded(() async {
-        final (link, info) = need(deep: true, profile: true);
-        final rec = s.loadRecording();
-        if (rec == null) {
-          throw _Stop(
-            'No recording yet. Call record_start, have the user do the '
-            'interaction, then record_stop.',
+      run: oneAtATime(
+        (args, ctx) => guarded(() async {
+          final pairs = (_number(args, 'pairs') ?? 10).toInt().clamp(6, 100);
+          final (link, info) = need(deep: true, profile: true);
+          final rec = s.loadRecording();
+          if (rec == null) {
+            throw _Stop(
+              'No recording yet. Call record_start, have the user do the '
+              'interaction, then record_stop.',
+            );
+          }
+          final session = ProveSession(
+            link,
+            pairs: pairs,
+            budget: () => info.budget,
           );
-        }
-        final pairs = math.max(6, (args['pairs'] as num?)?.toInt() ?? 10);
-        final session = ProveSession(
-          link,
-          pairs: pairs,
-          budget: () => info.budget,
-        );
-        ctx.onCancel(session.cancel);
-        final outcome = await session.run(
-          rec,
-          onProgress: (text, fraction, _) => ctx.progress(text, fraction),
-        );
-        if (outcome == null) return const ToolResult('Prove was cancelled.');
-        return _proveReport(outcome, info);
-      }),
+          ctx.onCancel(session.cancel);
+          final outcome = await session.run(
+            rec,
+            onProgress: (text, fraction, _) => ctx.progress(text, fraction),
+          );
+          if (outcome == null) return const ToolResult('Prove was cancelled.');
+          return proveReport(outcome, info);
+        }),
+      ),
     ),
   ];
 }
@@ -468,7 +583,7 @@ Future<ToolResult> _slowFramesReport(
       ..writeln()
       ..writeln('Findings:');
     for (final f in findings) {
-      b.writeln('- ${f.what} ${f.where} ${f.why} Try: ${f.tryNext}');
+      b.writeln('- ${f.where}: ${f.what}. ${f.why} Try: ${f.tryNext}');
     }
   }
 
@@ -565,7 +680,8 @@ Future<ToolResult> _slowFramesReport(
   );
 }
 
-ToolResult _proveReport(ProveOutcome outcome, AppInfo info) {
+/// The prove tool's answer for [outcome]. Public for tests only.
+ToolResult proveReport(ProveOutcome outcome, AppInfo info) {
   final results = outcome.results;
   final b = StringBuffer()
     ..writeln(
@@ -603,19 +719,24 @@ ToolResult _proveReport(ProveOutcome outcome, AppInfo info) {
   for (final w in outcome.warnings) {
     b.writeln('Warning: $w');
   }
-  final statuses = results.entries
-      .where((e) => e.key.isNotEmpty)
-      .map((e) => e.value.status)
-      .toList();
+  // Judge by screen; with no screen results (the app doesn't name its
+  // screens, or each screen drew too few frames) judge the whole scenario.
+  final statuses = [
+    for (final e in results.entries)
+      if (e.key.isNotEmpty) e.value.status,
+  ];
+  if (statuses.isEmpty && results.containsKey('')) {
+    statuses.add(results['']!.status);
+  }
   b.writeln();
   if (statuses.contains(ProveStatus.cannotCompare)) {
     b.writeln(
-      'Some replays did not match the recording, so not every screen could '
+      'Some replays did not match the recording, so not everything could '
       'be compared (see the notes). Fix that and prove again.',
     );
   } else if (statuses.contains(ProveStatus.regressed)) {
     b.writeln(
-      'The "after" code is slower on at least one screen. Revert or try '
+      'The "after" code is slower (on at least one screen). Revert or try '
       'another approach; do not report this as an improvement.',
     );
   } else if (statuses.contains(ProveStatus.improved)) {

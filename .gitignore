@@ -16,3 +16,6 @@ coverage/
 
 # Saved JankProof recordings (device-specific)
 /example/.jankproof/
+
+# Owner's private AI session notes (Claude Code loads it automatically).
+CLAUDE.local.md

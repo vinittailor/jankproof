@@ -4,6 +4,7 @@ import 'stats.dart';
 /// What happened during one replay, apart from frame times. Used to make
 /// sure every replay did the same thing before comparing their numbers.
 class ReplayTrace {
+  /// A trace; the counters default to zero.
   const ReplayTrace({
     required this.screensOpened,
     required this.durationMs,
@@ -36,12 +37,17 @@ class ReplayTrace {
 
 /// One measured replay: its frame numbers plus what it did.
 class Run {
+  /// One run.
   const Run({required this.metrics, required this.trace});
 
+  /// Its frame numbers.
   final RunMetrics metrics;
+
+  /// What it did.
   final ReplayTrace trace;
 }
 
+/// Ways a replay can differ from the recording.
 enum ReplayProblem {
   /// The replay drew nothing: the app was hidden, minimised or asleep.
   noFrames(blocking: false),
@@ -70,10 +76,15 @@ enum ReplayProblem {
   final bool blocking;
 }
 
+/// One problem the replay check found in one run.
 class ReplayIssue {
+  /// [problem] in run [runIndex], explained by [message].
   const ReplayIssue(this.runIndex, this.problem, this.message);
 
+  /// Which run, counting from 0 in the order they ran.
   final int runIndex;
+
+  /// What kind of problem.
   final ReplayProblem problem;
 
   /// Plain-English explanation for the user.
@@ -83,13 +94,20 @@ class ReplayIssue {
   String toString() => 'run $runIndex: $message';
 }
 
+/// How strict [checkReplays] is.
 class ReplayCheckPolicy {
+  /// A policy with the default tolerances.
   const ReplayCheckPolicy({
     this.durationTolerancePct = 5,
     this.displayRateTolerancePct = 10,
   });
 
+  /// A replay may run this much longer or shorter (percent, waits
+  /// excluded) than the recording.
   final double durationTolerancePct;
+
+  /// A replay's display rate may differ this much (percent) from the
+  /// typical run.
   final double displayRateTolerancePct;
 }
 

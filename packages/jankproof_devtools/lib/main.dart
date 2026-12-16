@@ -1,3 +1,5 @@
+// Like ui/session.dart, this file needs devtools_extensions (a browser), so
+// it isn't covered by the VM tests; keep it to the DevToolsExtension root.
 import 'package:devtools_extensions/devtools_extensions.dart';
 import 'package:flutter/material.dart';
 

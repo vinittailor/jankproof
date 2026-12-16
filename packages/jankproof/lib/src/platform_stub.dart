@@ -3,4 +3,6 @@
 
 bool installHttpTracking(void Function() Function() begin) => false;
 
+bool httpTrackingActive() => false;
+
 Future<bool> detectEmulator() async => false;

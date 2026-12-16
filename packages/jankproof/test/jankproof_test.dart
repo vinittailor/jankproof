@@ -9,6 +9,7 @@ import 'package:jankproof/jankproof.dart';
 import 'package:jankproof/src/frames.dart';
 import 'package:jankproof/src/input.dart';
 import 'package:jankproof/src/leaks.dart';
+import 'package:jankproof/src/protocol.dart';
 import 'package:jankproof/src/readiness.dart';
 import 'package:jankproof/src/routes.dart';
 import 'package:jankproof/src/runtime.dart';
@@ -71,6 +72,112 @@ void main() {
         'pop DialogRoute',
         'pop /detail',
       ]);
+    });
+
+    testWidgets('an observer created again on rebuild keeps the stack', (
+      tester,
+    ) async {
+      final tracker = RouteTracker();
+      final nav = GlobalKey<NavigatorState>();
+      final rebuild = GlobalKey<_RebuildState>();
+      await tester.pumpWidget(
+        _Rebuild(
+          key: rebuild,
+          builder: () => MaterialApp(
+            navigatorKey: nav,
+            // A new observer on every build, like the README shows.
+            navigatorObservers: [JankProofObserver(tracker)],
+            home: const Text('home'),
+          ),
+        ),
+      );
+      rebuild.currentState!.rebuild();
+      await tester.pump();
+      nav.currentState!.push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/detail'),
+          builder: (_) => const Text('detail'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tracker.current, '/detail');
+      rebuild.currentState!.rebuild();
+      await tester.pump();
+      nav.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(tracker.current, '/');
+    });
+
+    testWidgets('pushReplacement reports the replaced screen as closed', (
+      tester,
+    ) async {
+      final runtime = JankProofRuntime()..postFrames = false;
+      runtime.leaks.start();
+      addTearDown(runtime.leaks.stop);
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: nav,
+          navigatorObservers: [JankProofObserver(runtime.routes)],
+          home: const Text('home'),
+        ),
+      );
+      final leaked = Object();
+      FlutterMemoryAllocations.instance.dispatchObjectCreated(
+        library: 'test',
+        className: 'HomeController',
+        object: leaked,
+      );
+      unawaited(
+        nav.currentState!.pushReplacement(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/next'),
+            builder: (_) => const Text('next'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(runtime.routes.current, '/next');
+      expect(runtime.leaks.pendingChecks, 1);
+      runtime.leaks.checkPending();
+      // Checked at once in the test (no grace time), so Flutter's own
+      // objects for the closing screen are counted too.
+      expect(runtime.leaks.reports['/'], containsPair('HomeController', 1));
+      expect(
+        runtime.routes.log.every(
+          (e) => e.routeObject == null && e.replacedObject == null,
+        ),
+        isTrue,
+        reason: 'the log must not keep closed screens alive',
+      );
+    });
+
+    testWidgets('the log stays bounded outside recordings', (tester) async {
+      final tracker = RouteTracker();
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: nav,
+          navigatorObservers: [JankProofObserver(tracker)],
+          home: const Text('home'),
+        ),
+      );
+      final held = tracker.mark();
+      tracker.hold(held);
+      for (var i = 0; i < RouteTracker.maxLog; i++) {
+        nav.currentState!.push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => const SizedBox(),
+            transitionDuration: Duration.zero,
+          ),
+        );
+        nav.currentState!.pop();
+      }
+      await tester.pump();
+      expect(tracker.since(held), hasLength(RouteTracker.maxLog * 2));
+      tracker.hold(null);
+      expect(tracker.log, hasLength(RouteTracker.maxLog));
+      expect(tracker.resetStacks(), hasLength(1), reason: 'home is dropped');
     });
 
     test('unnamed routes are named after their type', () {
@@ -229,6 +336,73 @@ void main() {
       );
     });
 
+    testWidgets('a reloaded tab can start recording again', (tester) async {
+      final runtime = JankProofRuntime()..postFrames = false;
+      runtime.isAfter = true;
+      await runtime.recordStart();
+      expect(runtime.isAfter, isFalse, reason: 'recordings use "before"');
+      expect(runtime.info()['operation'], 'recording');
+      // The tab lost track (reloaded) and asks again: not "busy".
+      await runtime.recordStart();
+      expect(runtime.recorder.isRecording, isTrue);
+      expect(
+        () => runtime.recordStop(),
+        throwsA(isA<JankProofRefusal>().having((e) => e.code, 'code', 'empty')),
+      );
+      expect(runtime.info()['operation'], isNull);
+    });
+
+    testWidgets('a recording that gets too long says so', (tester) async {
+      await tester.pumpWidget(_list(ScrollController()));
+      final recorder = InputRecorder(maxInputs: 3)..start();
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      final inputs = recorder.stop();
+      expect(inputs, hasLength(3));
+      expect(recorder.truncated, isTrue);
+    });
+
+    testWidgets('a replay never leaves a finger down', (tester) async {
+      final events = <String>[];
+      await tester.pumpWidget(
+        Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (_) => events.add('down'),
+          onPointerUp: (_) => events.add('up'),
+          onPointerCancel: (_) => events.add('cancel'),
+          child: const SizedBox.expand(),
+        ),
+      );
+      // The recording stopped while the finger was still down.
+      const recording = Recording(
+        inputs: [
+          RecordedInput(InputType.down, Duration.zero, Offset(100, 100), 0),
+          RecordedInput(
+            InputType.move,
+            Duration(milliseconds: 10),
+            Offset(100, 80),
+            0,
+          ),
+        ],
+        duration: Duration(milliseconds: 20),
+        windowSize: Size(800, 600),
+        screensOpened: [],
+        pops: 0,
+      );
+      await tester.runAsync(() => Replayer().play(recording));
+      expect(events, ['down', 'cancel']);
+    });
+
+    testWidgets('records a cancelled drag', (tester) async {
+      await tester.pumpWidget(_list(ScrollController()));
+      final recorder = InputRecorder()..start();
+      final gesture = await tester.startGesture(const Offset(400, 300));
+      await gesture.moveBy(const Offset(0, -50));
+      await gesture.cancel();
+      final inputs = recorder.stop();
+      expect(inputs.last.type, InputType.cancel);
+      expect(inputs.last.endsGesture, isTrue);
+    });
+
     testWidgets('stop without start is refused', (tester) async {
       expect(
         () => JankProofRuntime().recordStop(),
@@ -290,6 +464,14 @@ void main() {
       feed.add([f(250), f(300), f(350)]);
       final frames = await pending;
       expect(frames.map((x) => x.startMicros), [150, 200, 250, 300]);
+    });
+
+    test('a cancelled window stops collecting', () async {
+      final feed = FrameFeed(screenAt: (_) => null);
+      final window = feed.open(0);
+      window.cancel();
+      feed.add([f(10)]);
+      expect(await window.close(5), isEmpty);
     });
 
     test('closing gives up waiting after the timeout', () async {
@@ -381,4 +563,20 @@ class _CounterState extends State<_Counter> {
   @override
   Widget build(BuildContext context) =>
       Text('$count', textDirection: TextDirection.ltr);
+}
+
+class _Rebuild extends StatefulWidget {
+  const _Rebuild({super.key, required this.builder});
+
+  final Widget Function() builder;
+
+  @override
+  State<_Rebuild> createState() => _RebuildState();
+}
+
+class _RebuildState extends State<_Rebuild> {
+  void rebuild() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) => widget.builder();
 }

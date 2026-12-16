@@ -4,8 +4,12 @@
 #   jankproof-v0.1.0      publishes packages/jankproof
 #   jankproof_mcp-v0.1.0  publishes packages/jankproof_mcp
 #
-# One-time setup is in docs/RELEASING.md. The "pub.dev" environment can
-# require a maintainer's approval before the job runs.
+# One-time setup is in docs/RELEASING.md. Create the "pub.dev" environment
+# with a required reviewer BEFORE the first tag is pushed: if it doesn't
+# exist, GitHub creates it on the fly with no protection.
+#
+# Third-party actions are pinned by full commit SHA (the comment names the
+# version). Dependabot (.github/dependabot.yml) keeps the pins up to date.
 name: Publish
 
 on:
@@ -14,21 +18,43 @@ on:
       - 'jankproof-v[0-9]+.[0-9]+.[0-9]+*'
       - 'jankproof_mcp-v[0-9]+.[0-9]+.[0-9]+*'
 
+# One publish per tag at a time. A running publish is never cancelled.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Keep in sync with FLUTTER_VERSION in .github/workflows/ci.yaml:
+  # both workflows must build with the same Flutter.
+  FLUTTER_VERSION: 3.41.1
+
 jobs:
   publish:
     name: Publish ${{ github.ref_name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: pub.dev
     permissions:
       contents: read
       id-token: write # pub.dev checks this token
     steps:
-      - uses: actions/checkout@v7
-      # Sets up the pub.dev credentials from the OIDC token.
-      - uses: dart-lang/setup-dart@v1
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          flutter-version: 3.41.1
+          fetch-depth: 0 # full history, to check the tag is on main
+      - name: The tagged commit is on main
+        shell: bash
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME points to $GITHUB_SHA, which is not on main. Tag a commit that is merged into main."
+            exit 1
+          fi
+      # Sets up the pub.dev credentials from the OIDC token. Must run before
+      # flutter-action.
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
       - name: Find the package and check the version
         id: pkg
@@ -49,7 +75,21 @@ jobs:
             echo "::error::$dir/CHANGELOG.md has no '## $version' entry"; exit 1
           fi
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
       - run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --fatal-infos
+      - name: Test
+        working-directory: ${{ steps.pkg.outputs.dir }}
+        shell: bash
+        env:
+          PACKAGE: ${{ steps.pkg.outputs.name }}
+        run: |
+          if [ "$PACKAGE" = "jankproof_mcp" ]; then
+            dart test
+          else
+            flutter test
+          fi
       - name: Publish
         working-directory: ${{ steps.pkg.outputs.dir }}
         run: flutter pub publish --force

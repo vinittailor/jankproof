@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../live_controller.dart';
 import 'frame_chart.dart';
+import 'palette.dart';
 
 /// Frame chart plus the per-screen table.
 class LiveView extends StatelessWidget {
@@ -71,12 +72,13 @@ class _Legend extends StatelessWidget {
         Text(text, style: const TextStyle(fontSize: 12)),
       ],
     );
+    final palette = JankPalette.of(context);
     return Wrap(
       spacing: 16,
       children: [
-        item(uiColor, 'UI thread (your Dart code)'),
-        item(rasterColor, 'Raster thread (drawing)'),
-        item(jankColor, 'Over budget'),
+        item(palette.ui, 'UI thread (your Dart code)'),
+        item(palette.raster, 'Raster thread (drawing)'),
+        item(palette.jank, 'Over budget'),
         const Text(
           'Coloured strip: which screen was open',
           style: TextStyle(fontSize: 12),
@@ -117,7 +119,7 @@ class ScreenTable extends StatelessWidget {
                   Text(
                     '${s.janky} (${s.jankPct.toStringAsFixed(0)}%)',
                     style: s.jankPct >= 10
-                        ? const TextStyle(color: jankColor)
+                        ? TextStyle(color: JankPalette.of(context).jank)
                         : null,
                   ),
                 ),

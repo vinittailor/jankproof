@@ -10,6 +10,8 @@ The assistant doesn't guess whether a change made the app faster. It replays the
 
 ## Setup
 
+Use a physical device when you can: emulator timings are not like a real phone.
+
 1. Your app uses `jankproof`: `JankProof.wrap(MyApp())` in `main()` and `JankProof.observer()` in `navigatorObservers`.
 2. Add this package as a dev dependency of the app:
 
@@ -18,16 +20,96 @@ The assistant doesn't guess whether a change made the app faster. It replays the
      jankproof_mcp: ^0.1.0
    ```
 
-3. Register the server, from the app folder:
+3. Register the server with your assistant (below). Every client starts the same command: `dart run jankproof_mcp`, run in the Flutter app folder.
 
-   - **Claude Code:** `claude mcp add jankproof -- dart run jankproof_mcp`
-   - **Cursor** (`.cursor/mcp.json`) or **VS Code** (`.vscode/mcp.json`):
+### Claude Code
 
-     ```json
-     {"mcpServers": {"jankproof": {"command": "dart", "args": ["run", "jankproof_mcp"]}}}
-     ```
+From the app folder:
 
-   Or install it once for every project with `dart pub global activate jankproof_mcp` and register the command `jankproof_mcp` instead of `dart run jankproof_mcp`.
+```
+claude mcp add --transport stdio --scope project jankproof -- dart run jankproof_mcp
+```
+
+This writes `.mcp.json` in the app folder. Commit it so everyone on the team gets the server.
+
+### `.mcp.json` (Claude Code and newer VS Code Copilot)
+
+The file that command writes, if you prefer to create it by hand in the project root:
+
+```json
+{
+  "mcpServers": {
+    "jankproof": {
+      "command": "dart",
+      "args": ["run", "jankproof_mcp"]
+    }
+  }
+}
+```
+
+Newer versions of GitHub Copilot in VS Code also read a workspace-root `.mcp.json` in this format.
+
+### VS Code with Copilot (`.vscode/mcp.json`)
+
+VS Code's own file uses `servers`, not `mcpServers`:
+
+```json
+{
+  "servers": {
+    "jankproof": {
+      "type": "stdio",
+      "command": "dart",
+      "args": ["run", "jankproof_mcp"]
+    }
+  }
+}
+```
+
+The server runs in the workspace folder, so open the Flutter app folder as the workspace (or see "Monorepos" below).
+
+### Cursor (`.cursor/mcp.json`)
+
+```json
+{"mcpServers": {"jankproof": {"command": "dart", "args": ["run", "jankproof_mcp"]}}}
+```
+
+### Gemini CLI (`.gemini/settings.json`)
+
+```json
+{
+  "mcpServers": {
+    "jankproof": {
+      "command": "dart",
+      "args": ["run", "jankproof_mcp"],
+      "cwd": "/path/to/your_app"
+    }
+  }
+}
+```
+
+`cwd` is the Flutter app folder. Gemini CLI doesn't allow underscores in server names, so keep the name `jankproof`.
+
+### Any other MCP client
+
+Codex, Windsurf and other MCP clients work too. Give them a stdio server with:
+
+- command: `dart`
+- arguments: `["run", "jankproof_mcp"]`
+- working directory: the Flutter app folder
+
+### Monorepos and global configs
+
+`dart run jankproof_mcp` only works in a folder whose `pubspec.yaml` depends on `jankproof_mcp`. If your assistant starts servers somewhere else (a monorepo root, or a config shared by every project), install the command once and tell it where the app is:
+
+```
+dart pub global activate jankproof_mcp
+```
+
+Then register the command `jankproof_mcp` with the arguments `["--project", "path/to/your_app"]`. The server picks the app folder in this order: the `--project` argument, then the `JANKPROOF_PROJECT` environment variable, then the folder it was started in. The recording is kept in `<app folder>/.jankproof/`.
+
+### Teach your assistant the workflow
+
+The server sends its workflow to the assistant when it connects. For assistants that also read project instructions, the repository has a [Claude Code skill](https://github.com/vinittailor/jankproof/tree/main/ai/skills/jankproof) and a [snippet for AGENTS.md, CLAUDE.md, Cursor rules or Copilot instructions](https://github.com/vinittailor/jankproof/blob/main/ai/AGENTS-snippet.md).
 
 ## What the assistant can do
 

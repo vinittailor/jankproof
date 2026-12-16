@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:jankproof_mcp/engine.dart';
 
 import '../prove_controller.dart';
+import 'palette.dart';
 
 /// Record once, then prove: replays before and after, alternating, and
 /// shows the verdict per screen.
@@ -236,14 +237,15 @@ class VerdictCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = JankPalette.of(context);
     final (label, color) = switch (result.status) {
-      ProveStatus.improved => ('Faster', const Color(0xFF2E9E5B)),
+      ProveStatus.improved => ('Faster', palette.good),
       ProveStatus.regressed => ('Slower', theme.colorScheme.error),
       ProveStatus.noClearChange => (
         'No clear change',
         theme.colorScheme.outline,
       ),
-      ProveStatus.cannotCompare => ("Can't compare", const Color(0xFFE69138)),
+      ProveStatus.cannotCompare => ("Can't compare", palette.warning),
     };
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -385,7 +387,7 @@ class _Banner extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = error
         ? Theme.of(context).colorScheme.error
-        : const Color(0xFFE69138);
+        : JankPalette.of(context).warning;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),

@@ -8,6 +8,8 @@ Security fixes go into the latest minor release of each package (`jankproof` and
 
 Please **don't open a public issue**. Report it privately through GitHub: [Report a vulnerability](https://github.com/vinittailor/jankproof/security/advisories/new) (Security tab, "Report a vulnerability").
 
+If that link doesn't work for you, open a [public issue](https://github.com/vinittailor/jankproof/issues/new/choose) (any form) that only asks for a private way to report a security problem. Leave out every detail of the problem; the maintainer will reply with a private contact.
+
 Include what you found, how to reproduce it, and the versions involved. You'll get an answer within 7 days, and a fix or a plan within 30 days for confirmed problems. Reporters are credited in the advisory unless they prefer not to be.
 
 ## What JankProof can reach

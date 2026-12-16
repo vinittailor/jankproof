@@ -31,7 +31,9 @@ class LiveController extends ChangeNotifier {
     _subs = [
       link.frames.listen(_onFrames),
       link.screenOpened.listen((c) {
+        if (paused) return;
         screenChanges.add(c);
+        _trim();
         _dirty = true;
       }),
       link.leaks.listen((l) {
@@ -99,8 +101,31 @@ class LiveController extends ChangeNotifier {
     frames.addAll(batch);
     if (frames.length > maxFrames) {
       frames.removeRange(0, frames.length - maxFrames);
+      _trim();
     }
     _dirty = true;
+  }
+
+  /// Keeps [screenChanges] and the code cache in step with [frames]: what
+  /// belongs only to dropped frames goes too.
+  void _trim() {
+    if (frames.isNotEmpty) {
+      final first = frames.first.startMicros;
+      // Keep the last change before the first frame: it says which screen
+      // that frame was on.
+      var before = 0;
+      while (before + 1 < screenChanges.length &&
+          screenChanges[before + 1].atMicros <= first) {
+        before++;
+      }
+      if (before > 0) screenChanges.removeRange(0, before);
+      _code.removeWhere((start, _) => start < first);
+    }
+    // Never more changes than frames, whatever the clocks say.
+    if (screenChanges.length > maxFrames) {
+      screenChanges.removeRange(0, screenChanges.length - maxFrames);
+    }
+    if (_code.length > maxFrames) _code.clear();
   }
 
   void clear() {

@@ -35,7 +35,7 @@ Append only. Newest at the bottom. Each entry: date, decision, why.
 claude plugin marketplace add flutter/agent-plugins
 claude plugin install dart-flutter@dart-flutter
 ```
-The plugin already bundles copies of the Dart skills, so `dart-lang/skills` is not installed separately (it would duplicate them). Only the DevTools skill is copied by hand into the workspace `C:\Vicky\Projects\.claude\skills\debugging-devtools-extensions\`, from `github.com/flutter/devtools` (`.agents/skills/debugging-devtools-extensions`).
+The plugin already bundles copies of the Dart skills, so `dart-lang/skills` is not installed separately (it would duplicate them). Only the DevTools skill is copied by hand into the maintainer's local workspace skills folder, from `github.com/flutter/devtools` (`.agents/skills/debugging-devtools-extensions`).
 
 ## 2026-12-05: Before/after runs are interleaved, and the environment is measured every run
 **Decision:** The Prove view alternates "before" and "after" replays (A B A B ...) instead of running all of one then all of the other. Every run records the real display rate (median gap between frames) and later CPU signals; a comparison is flagged or refused if they changed.
@@ -43,7 +43,7 @@ The plugin already bundles copies of the Dart skills, so `dart-lang/skills` is n
 
 ## 2026-12-05: Recorder captures all scroll input types
 **Decision:** Record and replay click-and-drag/touch, trackpad pan-zoom, and mouse-wheel scroll events.
-**Why:** The owner's first recording was empty because they scrolled with a mouse wheel. Real users scroll every way.
+**Why:** The first human test recording was empty because it was made with a mouse wheel. Real users scroll every way.
 
 ## 2026-12-05: Verdicts use paired differences, not group averages
 **Decision:** The Prove verdict is computed from pairs (each "after" run against the "before" run right next to it): the median paired change, how many pairs agree, and a flag on pairs where the environment changed between the two runs.
@@ -133,7 +133,7 @@ The plugin already bundles copies of the Dart skills, so `dart-lang/skills` is n
 - **Only UI-thread time can be attributed.** Raster time is the engine drawing layers; the panel says so instead of showing unrelated Dart code.
 - **Samples are lost for old frames** (the VM keeps a ring buffer); the panel says to pick a newer frame.
 - **Copy for AI**, not an AI integration: the tab builds a plain prompt (numbers, code locations, how to put the fix behind `JankProof.isAfter`). Works with any assistant, sends nothing anywhere. Copying goes through DevTools (`CopyToClipboardExtensionEvent`): an extension's iframe may not reach the clipboard itself.
-- **Budget chip is clickable.** Default is the app's reported rate (on the V2135 the panel can do 90 Hz but Android runs the app at 60: SurfaceFlinger `cur:60`). The pick also words Prove's verdicts; Prove's comparison itself doesn't depend on it.
+- **Budget chip is clickable.** Default is the app's reported rate (on the test phone the panel can do 90 Hz but Android runs the app at 60: SurfaceFlinger `cur:60`). The pick also words Prove's verdicts; Prove's comparison itself doesn't depend on it.
 - **The slider was replaced with a scrollbar** (owner: "why a slider?"): a thumb the size of the visible part, the usual control for moving through a long timeline.
 - **Chart axis scales to the slowest frame on screen** (rounded up to a grid line). The old cap at 4x the budget cut a 72.9 ms frame off at 66 ms.
 - **Tab icon fixed:** `0xe9e4` is `grid_on_sharp` (hence the grid); now `0xf07ce`, `Icons.troubleshoot` (owner tried `Icons.verified` 0xe699 first) (the speed icon looked like the CPU Profiler's gauge and drew smaller).
@@ -160,3 +160,12 @@ The plugin already bundles copies of the Dart skills, so `dart-lang/skills` is n
 ## 2026-12-15: Dependabot skips SDK-pinned test packages
 
 - **Dependabot ignores `test`, `test_api`, `test_core` and `matcher` for pub.** `flutter_test` pins `test_api` to the SDK's version (0.7.9 on Flutter 3.41.1), so Dependabot's `test` 1.32.0 bump (PR #2) could not resolve. Checked locally: `flutter pub get` fails. These move by hand together with `FLUTTER_VERSION` in CI.
+
+## 2026-12-15: Repository hardening and AI-readiness
+
+- **Third-party actions pinned by full commit SHA** (version in a comment), in both workflows. Dependabot updates SHA pins like tags. A moved tag can't change what the publish job runs.
+- **CI fails when the committed tab is stale:** after rebuilding the tab, CI compares `main.dart.js` with the committed one. `flutter_bootstrap.js` and `.last_build_id` change on every build, so they are not compared.
+- **Publish job checks more before publishing:** the tagged commit must be on `main`, then `flutter analyze --fatal-infos` and the package's tests run. Flutter version shared through `FLUTTER_VERSION` in both workflows. Concurrency group per tag, never cancelled.
+- **`AGENTS.md` is a public guide** for any contributor's AI assistant. The maintainer's own session rules and machine details moved to `CLAUDE.local.md` (git-ignored; Claude Code loads it automatically). Personal machine details were removed from `docs/`.
+- **`ai/` folder and `llms.txt`** so developers can point their own assistant at JankProof: a Claude Code skill, a tool-agnostic instructions snippet, and a link index in the llmstxt.org format. The MCP README documents only client config formats that were checked.
+- Older entries that mention `packages/jankproof_engine` describe the state at the time; the engine now lives in `packages/jankproof_mcp` (see 2026-12-14).

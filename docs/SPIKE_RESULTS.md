@@ -1,6 +1,6 @@
 # Replay spike: results
 
-*The prototype code and scripts referenced below live in `C:\Vicky\Projects\perf_replay_spike\`; run them from there.*
+*The prototype code and scripts named below belong to a throwaway prototype kept outside this repository. They are named so the method can be followed; they are not needed to use or build JankProof.*
 
 Throwaway prototype for the "Record → Fix → Prove" idea. Question: does replaying the same gesture give consistent frame numbers, and can it detect a small real change?
 
@@ -31,11 +31,11 @@ Throwaway prototype for the "Record → Fix → Prove" idea. Question: does repl
 
 ## Results (2026-12-05, evening): human recording and environment drift
 
-- **A human recording works.** The owner recorded 10 s of mouse-wheel scrolling (188 wheel ticks). The first attempt captured nothing because the recorder only handled click-and-drag; the recorder now also handles mouse-wheel and trackpad pan events, and logs every event type it sees.
+- **A human recording works.** A 10 s recording of mouse-wheel scrolling (188 wheel ticks). The first attempt captured nothing because the recorder only handled click-and-drag; the recorder now also handles mouse-wheel and trackpad pan events, and logs every event type it sees.
 - **Replay timing is exact:** every replay of the human recording took 10.85 s (spread 0.1%).
-- **But the PC changed state mid-batch.** Wheel replays split into two groups: runs 0–4 had ~282 frames and p90 UI 28 ms; runs 5–9 had ~190 frames and p90 UI 37 ms.
+- **But the machine changed state mid-batch.** Wheel replays split into two groups: runs 0–4 had ~282 frames and p90 UI 28 ms; runs 5–9 had ~190 frames and p90 UI 37 ms.
 - **Re-running the day-1 scripted test** later gave 265 frames instead of 480 (p90 UI 9.53 vs 9.28 ms). A run after that, with a new real-display-rate metric, was back to 490 frames, a measured 120 Hz (8.33 ms between frames) in every run, and p90 UI 9.31 ms.
-- Most likely cause: the real display rate dropped (around 60 Hz) while Flutter still reported 120 Hz (Windows dynamic refresh rate, or window focus), plus CPU load from other apps (40% background load measured) and laptop heat. Likely, not proven: the display-rate metric was added after those runs.
+- Most likely cause: the real display rate dropped (around 60 Hz) while Flutter still reported 120 Hz (Windows dynamic refresh rate, or window focus), plus CPU load from other apps and heat. Likely, not proven: the display-rate metric was added after those runs.
 - The record-mode app once hung after recording (no result after 7 minutes). Replaying the same saved recording from file worked fine. Cause unknown; the run script now has a 6-minute timeout and the app writes progress and errors to its results file.
 
 ### What this means for the product
@@ -46,7 +46,7 @@ Throwaway prototype for the "Record → Fix → Prove" idea. Question: does repl
 
 ## Results (2026-12-05, night): alternating A/B under simulated drift
 
-Setup: one build, runs alternate A (5.0 M build iterations per item) and B (4.5 M, i.e. a true 10% fix), 2 warm-ups + 20 runs, scripted gesture. From 70 s to 140 s a background job burned CPU on 6 processes to simulate the laptop getting busy (`run_ab.ps1`, `stress.py`, analysis `ab_analyze.py`).
+Setup: one build, runs alternate A (5.0 M build iterations per item) and B (4.5 M, i.e. a true 10% fix), 2 warm-ups + 20 runs, scripted gesture. From 70 s to 140 s a background job burned CPU on 6 processes to simulate the machine getting busy (`run_ab.ps1`, `stress.py`, analysis `ab_analyze.py`).
 
 | | Before load | During load (runs 8–16) | After load |
 | :--- | :--- | :--- | :--- |
@@ -59,7 +59,7 @@ Setup: one build, runs alternate A (5.0 M build iterations per item) and B (4.5 
 - The display stayed at a real 120 Hz in every run; frame count dropped a little under load (446–466 vs ~485 for A).
 - Absolute p90 here (13.3 ms) is higher than earlier tests (9.3 ms) because build cost became a runtime variable instead of a compile-time constant, so the compiler optimises the loop less. Comparisons only hold within one build.
 
-**Conclusion:** alternating paired runs make "Prove" trustworthy on a laptop whose speed drifts. This is the method the product will use.
+**Conclusion:** alternating paired runs make "Prove" trustworthy on a machine whose speed drifts. This is the method the product will use.
 
 ## Results (2026-12-06): Android emulator
 
@@ -107,7 +107,7 @@ The idea is feasible. Replay is exact; a 10% change is detected; alternating pai
 
 ## Results (2026-12-14): real Android phone
 
-Device: vivo V2135, Android 13 (API 33), profile build, the app runs at 60 Hz (the panel can do 90). `isEmulator` false. End-to-end Prove from `packages/jankproof_devtools/test/live_app_test.dart`, 10 pairs, scenario: fling the list, open a row, scroll it once loaded, tap Back (placed below the status bar with `topInset`).
+Device: a mid-range Android phone, Android 13 (API 33), profile build, the app runs at 60 Hz (the panel can do 90). `isEmulator` false. End-to-end Prove from `packages/jankproof_devtools/test/live_app_test.dart`, 10 pairs, scenario: fling the list, open a row, scroll it once loaded, tap Back (placed below the status bar with `topInset`).
 
 - Replay, Back and wait-until-ready worked in every run; the replay check passed.
 - `/` (home rows cost 8 ms each in "before"): p90 UI time 13.39 to 6.04 ms, 50% faster, 10 of 10 pairs. At 2 ms per row the phone showed no clear change: the saving was smaller than the phone's own run-to-run swing.

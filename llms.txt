@@ -1,0 +1,29 @@
+# JankProof
+
+> JankProof finds jank in Flutter apps, shows which of the app's functions ran during slow frames, and proves a fix worked by replaying one recorded interaction with the old and the new code, alternating in pairs, and comparing per screen. Two Dart packages: `jankproof` (goes into the app and adds a Flutter DevTools tab) and `jankproof_mcp` (MCP server and command line so AI coding assistants can run the same steps). Timings are measured in profile mode only; release builds contain no JankProof code.
+
+Key rules for assistants: measure in profile mode, keep the old code behind `JankProof.isAfter` while testing a fix, and report only what the `prove` tool measured.
+
+## Docs
+
+- [README](https://github.com/vinittailor/jankproof/blob/main/README.md): what JankProof is, quick start, how it measures
+- [jankproof package README](https://github.com/vinittailor/jankproof/blob/main/packages/jankproof/README.md): install, `JankProof.wrap`, `JankProof.observer`, `JankProof.isAfter`, `JankProof.track`, the DevTools tab
+- [jankproof_mcp package README](https://github.com/vinittailor/jankproof/blob/main/packages/jankproof_mcp/README.md): MCP server setup for Claude Code, VS Code Copilot, Cursor, Gemini CLI and other clients; tool list; command line
+
+## AI assistants
+
+- [Using JankProof with an AI assistant](https://github.com/vinittailor/jankproof/blob/main/ai/README.md): overview of the files below
+- [Claude Code skill](https://github.com/vinittailor/jankproof/blob/main/ai/skills/jankproof/SKILL.md): workflow, tools and rules for finding and proving jank fixes
+- [Instructions snippet](https://github.com/vinittailor/jankproof/blob/main/ai/AGENTS-snippet.md): paste into AGENTS.md, CLAUDE.md, Cursor rules or Copilot instructions
+
+## Packages
+
+- [jankproof on pub.dev](https://pub.dev/packages/jankproof): the app-side package and DevTools tab
+- [jankproof_mcp on pub.dev](https://pub.dev/packages/jankproof_mcp): MCP server, command line and measuring engine
+
+## Optional
+
+- [Contributing](https://github.com/vinittailor/jankproof/blob/main/CONTRIBUTING.md): repository layout, checks, pull requests
+- [Guide for assistants working on JankProof itself](https://github.com/vinittailor/jankproof/blob/main/AGENTS.md)
+- [Spike results](https://github.com/vinittailor/jankproof/blob/main/docs/SPIKE_RESULTS.md): measured numbers behind the paired before/after method
+- [Decisions](https://github.com/vinittailor/jankproof/blob/main/docs/DECISIONS.md): why the product works the way it does

@@ -1,5 +1,9 @@
 # Runs on every push to main and every pull request. Branch protection
 # requires these checks to pass before a pull request can merge.
+#
+# Third-party actions are pinned by full commit SHA (the comment names the
+# version). Dependabot (.github/dependabot.yml) opens pull requests that
+# update both the SHA and the comment.
 name: CI
 
 on:
@@ -16,6 +20,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Keep in sync with FLUTTER_VERSION in .github/workflows/publish.yaml:
+  # both workflows must build with the same Flutter.
   FLUTTER_VERSION: 3.41.1
 
 jobs:
@@ -24,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -45,8 +51,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -67,8 +73,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -82,14 +88,23 @@ jobs:
         run: |
           dart run devtools_extensions build_and_copy --source=. --dest=../jankproof/extension/devtools
           dart run devtools_extensions validate --package=../jankproof
+      # flutter_bootstrap.js and .last_build_id change on every build, so
+      # only the compiled app code is compared.
+      - name: The committed tab matches its source
+        shell: bash
+        run: |
+          if ! git diff --exit-code --stat -- packages/jankproof/extension/devtools/build/main.dart.js; then
+            echo "::error::packages/jankproof/extension/devtools/build/main.dart.js is out of date. In packages/jankproof_devtools run: dart run devtools_extensions build_and_copy --source=. --dest=../jankproof/extension/devtools, then commit packages/jankproof/extension/devtools/build/."
+            exit 1
+          fi
 
   publish-dry-run:
     name: Publish dry run
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable

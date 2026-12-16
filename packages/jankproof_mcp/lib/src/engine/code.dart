@@ -2,6 +2,7 @@ import 'frames.dart';
 
 /// One function in a CPU sample's call stack.
 class CodeFrame {
+  /// A function; [file] and [line] when the VM knows them.
   const CodeFrame({
     required this.name,
     required this.library,
@@ -17,6 +18,8 @@ class CodeFrame {
 
   /// Resolved file URI (`file:///...`), when the VM knows it.
   final String? file;
+
+  /// Line where the function starts, when the VM knows it.
   final int? line;
 
   /// `lib/home.dart:42`: the part of the path a developer recognises.
@@ -48,16 +51,25 @@ class CodeFrame {
 
 /// A function that ran during a frame, with how many samples it was in.
 class CodeSpot {
+  /// [frame] was in [samples] of [total] samples.
   const CodeSpot(this.frame, this.samples, this.total);
 
+  /// The function.
   final CodeFrame frame;
-  final int samples, total;
 
+  /// Samples it was in.
+  final int samples;
+
+  /// All samples taken during the frame.
+  final int total;
+
+  /// [samples] as a percentage of [total].
   double get sharePct => total == 0 ? 0 : samples * 100 / total;
 }
 
 /// Where a frame's UI-thread time went, from the VM's CPU samples.
 class FrameCode {
+  /// Where a frame's time went.
   const FrameCode({
     required this.samples,
     required this.yourCode,
@@ -75,6 +87,7 @@ class FrameCode {
   /// Where the time actually was (top of the stack), any code.
   final List<CodeSpot> hottest;
 
+  /// No samples at all.
   static const empty = FrameCode(samples: 0, yourCode: [], hottest: []);
 }
 

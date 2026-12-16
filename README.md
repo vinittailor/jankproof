@@ -37,6 +37,19 @@ flutter run --profile
 
 Open the DevTools link that `flutter run` prints and select the **jankproof** tab. The [package README](packages/jankproof/README.md) covers Prove and `JankProof.isAfter`.
 
+## Use with AI assistants
+
+`jankproof_mcp` lets Claude Code, VS Code Copilot, Cursor, Gemini CLI and any other MCP client record an interaction, find the slow code, change it behind `JankProof.isAfter` and prove the result. For Claude Code, from your app folder:
+
+```
+claude mcp add --transport stdio --scope project jankproof -- dart run jankproof_mcp
+```
+
+- [MCP server setup and tools](packages/jankproof_mcp/README.md), including other clients and monorepos.
+- [Claude Code skill](ai/skills/jankproof/SKILL.md): copy it into your project as `.claude/skills/jankproof/`.
+- [Instructions snippet](ai/AGENTS-snippet.md) for your project's `AGENTS.md`, `CLAUDE.md`, Cursor rules or Copilot instructions.
+- [`llms.txt`](llms.txt): a link index of these docs for AI tools.
+
 ## How it measures
 
 - Frame times come from Flutter's own `FrameTiming` in profile mode. Debug-mode timings are not used for verdicts.
@@ -53,11 +66,12 @@ Open the DevTools link that `flutter run` prints and select the **jankproof** ta
 | `packages/jankproof_mcp/` | Published. Engine, VM link, MCP server and command line. |
 | `packages/jankproof_devtools/` | Source of the DevTools tab, compiled into `jankproof`. |
 | `example/` | Demo app with a deliberately slow list and a slow detail screen. |
+| `ai/` | Claude Code skill and instructions snippet for using JankProof with an AI assistant. |
 | `docs/` | Roadmap, decisions and [release process](docs/RELEASING.md). |
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the checks CI runs, and [SECURITY.md](SECURITY.md) for reporting security problems privately. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+Issues and pull requests are welcome. AI assistants working on this repository should read [AGENTS.md](AGENTS.md). See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the checks CI runs, and [SECURITY.md](SECURITY.md) for reporting security problems privately. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

@@ -9,7 +9,13 @@ import 'version.dart';
 ///
 /// Only what JankProof needs: initialize, ping, tools/list, tools/call,
 /// progress notifications for long calls, and cancellation.
+///
+/// Malformed messages get a JSON-RPC error and never stop the server.
+/// Batches (a JSON array of messages) are answered with one array when the
+/// client negotiated protocol 2024-11-05 or 2025-03-26, and refused with
+/// -32600 otherwise: protocol 2025-06-18 removed them.
 class McpServer {
+  /// A server offering [tools], sending [instructions] on initialize.
   McpServer(
     this.tools, {
     required this.instructions,
@@ -17,31 +23,61 @@ class McpServer {
     this.version = packageVersion,
   });
 
+  /// The tools offered.
   final List<ToolDef> tools;
-  final String instructions;
-  final String name, version;
 
+  /// How to use the tools, sent to the client on initialize.
+  final String instructions;
+
+  /// The server name reported to clients.
+  final String name;
+
+  /// The server version reported to clients.
+  final String version;
+
+  /// Protocol versions spoken, newest first.
   static const protocolVersions = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
-  final _running = <Object, ToolContext>{};
-  void Function(Map<String, Object?> message)? _send;
+  /// The first protocol version without JSON-RPC batches.
+  static const _noBatchesFrom = '2025-06-18';
 
-  /// Serves until [input] ends; writes one JSON message per line.
+  final _running = <Object, ToolContext>{};
+  final _cancelledByClient = <Object>{};
+  final _pending = <Future<void>>{};
+  String? _protocol;
+  void Function(Object message)? _send;
+
+  /// Serves until [lines] ends; writes one JSON message per line. When
+  /// the input ends, calls still running are cancelled (see [close]).
   Future<void> serve(Stream<String> lines, void Function(String) writeLine) {
     _send = (m) => writeLine(jsonEncode(m));
-    final pending = <Future<void>>[];
     final done = Completer<void>();
     lines.listen(
       (line) {
         if (line.trim().isEmpty) return;
-        pending.add(_onLine(line));
+        final f = _onLine(line);
+        _pending.add(f);
+        f.whenComplete(() => _pending.remove(f));
       },
       onDone: () async {
-        await Future.wait(pending);
-        done.complete();
+        await close();
+        if (!done.isCompleted) done.complete();
       },
     );
     return done.future;
+  }
+
+  /// Cancels every call still running and waits (up to [timeout]) for
+  /// them to finish. Their answers are still written.
+  Future<void> close({Duration timeout = const Duration(seconds: 30)}) async {
+    for (final ctx in [..._running.values]) {
+      ctx.cancel();
+    }
+    try {
+      await Future.wait([..._pending]).timeout(timeout);
+    } on TimeoutException {
+      // Give up waiting; the caller cleans up.
+    }
   }
 
   Future<void> _onLine(String line) async {
@@ -52,37 +88,109 @@ class McpServer {
       return _send!(_error(null, -32700, 'Parse error'));
     }
     if (msg is List) {
-      for (final m in msg) {
-        await _onMessage(m);
+      final p = _protocol;
+      if (msg.isEmpty) {
+        return _send!(_error(null, -32600, 'Invalid request: empty batch'));
       }
-    } else {
-      await _onMessage(msg);
+      if (p == null || p.compareTo(_noBatchesFrom) >= 0) {
+        return _send!(
+          _error(
+            null,
+            -32600,
+            'Invalid request: batches are not supported '
+            '(protocol ${p ?? 'not initialized'})',
+          ),
+        );
+      }
+      final replies = await Future.wait(msg.map(_reply));
+      final answered = replies.nonNulls.toList();
+      if (answered.isNotEmpty) _send!(answered);
+      return;
     }
-  }
-
-  Future<void> _onMessage(Object? m) async {
-    if (m is! Map) return _send!(_error(null, -32600, 'Invalid request'));
-    final reply = await handle(m.cast<String, Object?>());
+    final reply = await _reply(msg);
     if (reply != null) _send!(reply);
   }
 
-  /// Answers one message; null for notifications and responses.
+  Future<Map<String, Object?>?> _reply(Object? m) async {
+    if (m is! Map) return _error(null, -32600, 'Invalid request');
+    try {
+      return await handle(m.cast<String, Object?>());
+    } catch (e) {
+      final id = m['id'];
+      return _error(
+        id is String || id is num ? id : null,
+        -32603,
+        'Internal error: $e',
+      );
+    }
+  }
+
+  /// Answers one message; null for notifications, responses, and requests
+  /// the client cancelled.
   Future<Map<String, Object?>?> handle(Map<String, Object?> msg) async {
+    final hasId = msg.containsKey('id');
     final id = msg['id'];
+    final validId = id == null || id is String || id is num;
+    final replyId = validId ? id : null;
     final method = msg['method'];
+
+    if (method == null &&
+        (msg.containsKey('result') || msg.containsKey('error'))) {
+      return null; // a response to us; we send no requests
+    }
+    if (msg['jsonrpc'] != '2.0') {
+      return _error(
+        replyId,
+        -32600,
+        'Invalid request: "jsonrpc" must be "2.0"',
+      );
+    }
+    if (!validId) {
+      return _error(
+        null,
+        -32600,
+        'Invalid request: "id" must be a string or a number',
+      );
+    }
+    if (method is! String) {
+      return _error(
+        replyId,
+        -32600,
+        'Invalid request: "method" must be a string',
+      );
+    }
+    final rawParams = msg['params'];
+    if (rawParams != null && rawParams is! Map) {
+      return hasId
+          ? _error(id, -32602, 'Invalid params: "params" must be an object')
+          : null;
+    }
     final params =
-        (msg['params'] as Map?)?.cast<String, Object?>() ??
+        (rawParams as Map?)?.cast<String, Object?>() ??
         const <String, Object?>{};
-    if (method is! String) return null; // a response to us; we send none
-    final isRequest = msg.containsKey('id');
+
+    if (!hasId) {
+      // Notifications: never answered.
+      if (method == 'notifications/cancelled') {
+        final target = params['requestId'];
+        final ctx = target == null ? null : _running[target];
+        if (ctx != null) {
+          _cancelledByClient.add(target!);
+          ctx.cancel();
+        }
+      }
+      return null;
+    }
 
     switch (method) {
       case 'initialize':
         final asked = params['protocolVersion'];
+        final chosen = protocolVersions.contains(asked)
+            ? asked! as String
+            : protocolVersions.first;
+        _protocol = chosen;
         return _result(id, {
-          'protocolVersion': protocolVersions.contains(asked)
-              ? asked
-              : protocolVersions.first,
+          'protocolVersion': chosen,
           'capabilities': {'tools': <String, Object?>{}},
           'serverInfo': {'name': name, 'version': version},
           'instructions': instructions,
@@ -95,27 +203,34 @@ class McpServer {
         });
       case 'tools/call':
         return _call(id, params);
-      case 'notifications/cancelled':
-        final target = params['requestId'];
-        if (target != null) _running[target]?.cancel();
-        return null;
       default:
-        if (!isRequest) return null; // notifications/initialized and others
         return _error(id, -32601, 'Method not found: $method');
     }
   }
 
-  Future<Map<String, Object?>> _call(
+  Future<Map<String, Object?>?> _call(
     Object? id,
     Map<String, Object?> params,
   ) async {
     final name = params['name'];
+    if (name is! String) {
+      return _error(id, -32602, 'Invalid params: "name" must be a string');
+    }
     final tool = tools.where((t) => t.name == name).firstOrNull;
     if (tool == null) return _error(id, -32602, 'Unknown tool: $name');
+    final rawArgs = params['arguments'];
+    if (rawArgs != null && rawArgs is! Map) {
+      return _error(
+        id,
+        -32602,
+        'Invalid params: "arguments" must be an object',
+      );
+    }
     final args =
-        (params['arguments'] as Map?)?.cast<String, Object?>() ??
-        const <String, Object?>{};
-    final token = (params['_meta'] as Map?)?['progressToken'];
+        (rawArgs as Map?)?.cast<String, Object?>() ?? const <String, Object?>{};
+    final meta = params['_meta'];
+    final rawToken = meta is Map ? meta['progressToken'] : null;
+    final token = rawToken is String || rawToken is num ? rawToken : null;
     var step = 0;
     final ctx = ToolContext(
       onProgress: token == null
@@ -132,9 +247,10 @@ class McpServer {
             }),
     );
     if (id != null) _running[id] = ctx;
+    Map<String, Object?> reply;
     try {
       final r = await tool.run(args, ctx);
-      return _result(id, {
+      reply = _result(id, {
         'content': [
           {'type': 'text', 'text': r.text},
         ],
@@ -142,7 +258,7 @@ class McpServer {
         'isError': r.isError,
       });
     } catch (e) {
-      return _result(id, {
+      reply = _result(id, {
         'content': [
           {'type': 'text', 'text': 'JankProof failed: $e'},
         ],
@@ -151,6 +267,9 @@ class McpServer {
     } finally {
       _running.remove(id);
     }
+    // The client said it no longer wants an answer.
+    if (id != null && _cancelledByClient.remove(id)) return null;
+    return reply;
   }
 
   static Map<String, Object?> _result(Object? id, Object? result) => {

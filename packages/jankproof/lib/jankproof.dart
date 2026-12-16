@@ -7,4 +7,3 @@
 library;
 
 export 'src/jankproof.dart' show JankProof;
-export 'src/protocol.dart';

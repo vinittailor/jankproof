@@ -3,9 +3,9 @@ import 'dart:ui' show Offset, Size;
 
 import 'package:flutter/gestures.dart';
 
-/// Kinds of input a recording holds: touch or mouse drags, trackpad
-/// two-finger scrolls, and mouse-wheel ticks.
-enum InputType { down, move, up, panStart, panUpdate, panEnd, scroll }
+/// Kinds of input a recording holds: touch or mouse drags (and drags the
+/// system cancelled), trackpad two-finger scrolls, and mouse-wheel ticks.
+enum InputType { down, move, up, cancel, panStart, panUpdate, panEnd, scroll }
 
 /// One input event, timed from the start of the recording.
 class RecordedInput {
@@ -44,7 +44,10 @@ class RecordedInput {
       type == InputType.down ||
       type == InputType.panStart ||
       type == InputType.scroll;
-  bool get endsGesture => type == InputType.up || type == InputType.panEnd;
+  bool get endsGesture =>
+      type == InputType.up ||
+      type == InputType.cancel ||
+      type == InputType.panEnd;
 
   Map<String, Object> toJson() => {
     'type': type.name,
@@ -117,6 +120,20 @@ class Recording {
 
 /// Records real input as the user interacts with the app.
 class InputRecorder {
+  InputRecorder({this.maxInputs = defaultMaxInputs});
+
+  /// About ten minutes of continuous dragging at 30 events a second. Prove
+  /// recordings should be 5 to 20 seconds long.
+  static const defaultMaxInputs = 20000;
+
+  /// Input events kept at most; later ones are dropped and [truncated]
+  /// becomes true.
+  final int maxInputs;
+
+  /// True when the recording hit [maxInputs] and stopped keeping input.
+  bool get truncated => _truncated;
+  bool _truncated = false;
+
   final _inputs = <RecordedInput>[];
   final _gestureByPointer = <int, int>{};
 
@@ -142,6 +159,7 @@ class InputRecorder {
     _start = null;
     _nextGesture = 0;
     _firstAt = null;
+    _truncated = false;
     _clock
       ..reset()
       ..start();
@@ -153,6 +171,7 @@ class InputRecorder {
     if (_active) {
       GestureBinding.instance.pointerRouter.removeGlobalRoute(_onEvent);
     }
+    _gestureByPointer.clear();
     _active = false;
     return List.of(_inputs);
   }
@@ -165,6 +184,7 @@ class InputRecorder {
       PointerDownEvent() => InputType.down,
       PointerMoveEvent() => InputType.move,
       PointerUpEvent() => InputType.up,
+      PointerCancelEvent() => InputType.cancel,
       PointerPanZoomStartEvent() => InputType.panStart,
       PointerPanZoomUpdateEvent() => InputType.panUpdate,
       PointerPanZoomEndEvent() => InputType.panEnd,
@@ -172,6 +192,10 @@ class InputRecorder {
       _ => null,
     };
     if (type == null) return;
+    if (_inputs.length >= maxInputs) {
+      _truncated = true;
+      return;
+    }
     _start ??= e.timeStamp;
     _firstAt ??= _clock.elapsed;
     final t = e.timeStamp - _start!;
@@ -186,6 +210,11 @@ class InputRecorder {
     if (gesture == null) return; // began before recording started
     final extra = e is PointerPanZoomUpdateEvent ? e.pan : Offset.zero;
     _inputs.add(RecordedInput(type, t, e.position, gesture, extra));
+    if (type == InputType.up ||
+        type == InputType.cancel ||
+        type == InputType.panEnd) {
+      _gestureByPointer.remove(e.pointer);
+    }
   }
 }
 
@@ -238,85 +267,136 @@ class Replayer {
     final ids = <int, int>{};
     final last = <int, Offset>{};
     final lastPan = <int, Offset>{};
+    // Gestures pressed down and not yet lifted, with the kind that started
+    // them, so none is left down if the recording (or the replay) stops
+    // halfway through one.
+    final open = <int, InputType>{};
 
-    for (final e in recording.inputs) {
-      final due = e.time + shift - sw.elapsed;
-      if (due > Duration.zero) await Future<void>.delayed(due);
-      if (e.startsGesture) {
-        if (waitUntilReady != null) shift += await waitUntilReady();
-        if (isBusy?.call() ?? false) touchesBeforeReady++;
+    try {
+      for (final e in recording.inputs) {
+        final due = e.time + shift - sw.elapsed;
+        if (due > Duration.zero) await Future<void>.delayed(due);
+        if (e.startsGesture) {
+          if (waitUntilReady != null) shift += await waitUntilReady();
+          if (isBusy?.call() ?? false) touchesBeforeReady++;
+        }
+        final late = (sw.elapsed - e.time - shift).inMicroseconds / 1000;
+        if (late > maxLatenessMs) maxLatenessMs = late;
+        final id = ids.putIfAbsent(e.gesture, () => _nextPointer++);
+        final ts = base + e.time + shift;
+        final PointerEvent event = switch (e.type) {
+          InputType.down => PointerDownEvent(
+            timeStamp: ts,
+            pointer: id,
+            kind: PointerDeviceKind.touch,
+            device: _touchDevice,
+            position: e.position,
+          ),
+          InputType.move => PointerMoveEvent(
+            timeStamp: ts,
+            pointer: id,
+            kind: PointerDeviceKind.touch,
+            device: _touchDevice,
+            position: e.position,
+            delta: e.position - (last[e.gesture] ?? e.position),
+          ),
+          InputType.up => PointerUpEvent(
+            timeStamp: ts,
+            pointer: id,
+            kind: PointerDeviceKind.touch,
+            device: _touchDevice,
+            position: e.position,
+          ),
+          InputType.cancel => PointerCancelEvent(
+            timeStamp: ts,
+            pointer: id,
+            kind: PointerDeviceKind.touch,
+            device: _touchDevice,
+            position: e.position,
+          ),
+          InputType.panStart => PointerPanZoomStartEvent(
+            timeStamp: ts,
+            pointer: id,
+            device: _trackpadDevice,
+            position: e.position,
+          ),
+          InputType.panUpdate => PointerPanZoomUpdateEvent(
+            timeStamp: ts,
+            pointer: id,
+            device: _trackpadDevice,
+            position: e.position,
+            pan: e.extra,
+            panDelta: e.extra - (lastPan[e.gesture] ?? Offset.zero),
+          ),
+          InputType.panEnd => PointerPanZoomEndEvent(
+            timeStamp: ts,
+            pointer: id,
+            device: _trackpadDevice,
+            position: e.position,
+          ),
+          InputType.scroll => PointerScrollEvent(
+            timeStamp: ts,
+            kind: PointerDeviceKind.mouse,
+            device: _mouseDevice,
+            position: e.position,
+            scrollDelta: e.extra,
+          ),
+        };
+        last[e.gesture] = e.position;
+        if (e.type == InputType.panUpdate) lastPan[e.gesture] = e.extra;
+        if (e.type == InputType.down || e.type == InputType.panStart) {
+          open[e.gesture] = e.type;
+        }
+        GestureBinding.instance.handlePointerEvent(event);
+        if (e.endsGesture) {
+          ids.remove(e.gesture);
+          last.remove(e.gesture);
+          lastPan.remove(e.gesture);
+          open.remove(e.gesture);
+        }
       }
-      final late = (sw.elapsed - e.time - shift).inMicroseconds / 1000;
-      if (late > maxLatenessMs) maxLatenessMs = late;
-      final id = ids.putIfAbsent(e.gesture, () => _nextPointer++);
-      final ts = base + e.time + shift;
-      final PointerEvent event = switch (e.type) {
-        InputType.down => PointerDownEvent(
-          timeStamp: ts,
-          pointer: id,
-          kind: PointerDeviceKind.touch,
-          device: _touchDevice,
-          position: e.position,
-        ),
-        InputType.move => PointerMoveEvent(
-          timeStamp: ts,
-          pointer: id,
-          kind: PointerDeviceKind.touch,
-          device: _touchDevice,
-          position: e.position,
-          delta: e.position - (last[e.gesture] ?? e.position),
-        ),
-        InputType.up => PointerUpEvent(
-          timeStamp: ts,
-          pointer: id,
-          kind: PointerDeviceKind.touch,
-          device: _touchDevice,
-          position: e.position,
-        ),
-        InputType.panStart => PointerPanZoomStartEvent(
-          timeStamp: ts,
-          pointer: id,
-          device: _trackpadDevice,
-          position: e.position,
-        ),
-        InputType.panUpdate => PointerPanZoomUpdateEvent(
-          timeStamp: ts,
-          pointer: id,
-          device: _trackpadDevice,
-          position: e.position,
-          pan: e.extra,
-          panDelta: e.extra - (lastPan[e.gesture] ?? Offset.zero),
-        ),
-        InputType.panEnd => PointerPanZoomEndEvent(
-          timeStamp: ts,
-          pointer: id,
-          device: _trackpadDevice,
-          position: e.position,
-        ),
-        InputType.scroll => PointerScrollEvent(
-          timeStamp: ts,
-          kind: PointerDeviceKind.mouse,
-          device: _mouseDevice,
-          position: e.position,
-          scrollDelta: e.extra,
-        ),
-      };
-      last[e.gesture] = e.position;
-      if (e.type == InputType.panUpdate) lastPan[e.gesture] = e.extra;
-      GestureBinding.instance.handlePointerEvent(event);
-      if (e.endsGesture) {
-        ids.remove(e.gesture);
-        last.remove(e.gesture);
-        lastPan.remove(e.gesture);
-      }
+      // Let the tail of the recording (a fling settling) play out too.
+      final rest = recording.duration + shift - sw.elapsed;
+      if (rest > Duration.zero) await Future<void>.delayed(rest);
+    } finally {
+      _release(open, ids, last, base + recording.duration + shift);
     }
-    // Let the tail of the recording (a fling settling) play out too.
-    final rest = recording.duration + shift - sw.elapsed;
-    if (rest > Duration.zero) await Future<void>.delayed(rest);
     return ReplayStats(
       waited: shift,
       touchesBeforeReady: touchesBeforeReady,
       maxLatenessMs: maxLatenessMs,
     );
+  }
+
+  /// Lifts every gesture still down: a cancelled touch, an ended trackpad
+  /// pan. Without this a pointer would stay pressed in the app.
+  static void _release(
+    Map<int, InputType> open,
+    Map<int, int> ids,
+    Map<int, Offset> last,
+    Duration ts,
+  ) {
+    for (final MapEntry(key: gesture, value: type) in open.entries) {
+      final id = ids[gesture];
+      if (id == null) continue;
+      final position = last[gesture] ?? Offset.zero;
+      GestureBinding.instance.handlePointerEvent(
+        type == InputType.panStart
+            ? PointerPanZoomEndEvent(
+                timeStamp: ts,
+                pointer: id,
+                device: _trackpadDevice,
+                position: position,
+              )
+            : PointerCancelEvent(
+                timeStamp: ts,
+                pointer: id,
+                kind: PointerDeviceKind.touch,
+                device: _touchDevice,
+                position: position,
+              ),
+      );
+    }
+    open.clear();
   }
 }

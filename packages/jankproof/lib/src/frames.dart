@@ -108,6 +108,14 @@ class FrameWindow {
     }
   }
 
+  /// Stops collecting frames. Safe to call more than once, and after
+  /// [close].
+  void cancel() {
+    _feed._windows.remove(this);
+    _complete?.complete();
+    _complete = null;
+  }
+
   /// Ends the window at the frame starting at [untilMicros] and waits for
   /// that frame's timing to arrive (at most [timeout]).
   Future<List<FrameRecord>> close(
@@ -120,7 +128,7 @@ class FrameWindow {
       _complete = Completer<void>();
       await _complete!.future.timeout(timeout, onTimeout: () {});
     }
-    _feed._windows.remove(this);
+    cancel();
     return [
       for (final f in _frames)
         if (f.startMicros <= untilMicros) f,

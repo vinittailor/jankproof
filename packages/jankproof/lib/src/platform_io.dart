@@ -10,10 +10,17 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 /// A request is busy from the moment it's opened until its response body
 /// has been read, fails, or is cancelled. Any `HttpOverrides` the app had
 /// already installed keep working: their clients get wrapped too.
+///
+/// If the app sets `HttpOverrides.global` after this, its overrides replace
+/// ours and tracking stops; [httpTrackingActive] then says so.
 bool installHttpTracking(void Function() Function() begin) {
   HttpOverrides.global = _TrackingOverrides(HttpOverrides.current, begin);
   return true;
 }
+
+/// Whether the HTTP tracking installed by [installHttpTracking] is still
+/// the one `dart:io` uses.
+bool httpTrackingActive() => HttpOverrides.current is _TrackingOverrides;
 
 /// Emulators and simulators draw with the computer's graphics, so their
 /// timings aren't like a real phone's.

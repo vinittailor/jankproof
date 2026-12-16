@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:jankproof_mcp/engine.dart';
 
 import '../live_controller.dart';
+import 'palette.dart';
 
 /// Finding cards, most severe first.
 class FindingsView extends StatelessWidget {
@@ -46,7 +47,7 @@ class FindingCard extends StatelessWidget {
     final theme = Theme.of(context);
     final color = switch (finding.severity) {
       Severity.critical => theme.colorScheme.error,
-      Severity.warning => const Color(0xFFE69138),
+      Severity.warning => JankPalette.of(context).warning,
       Severity.info => theme.colorScheme.outline,
     };
     return Card(

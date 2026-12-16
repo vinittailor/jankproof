@@ -19,6 +19,21 @@ void main() {
       expect(v, [3, 1, 2]);
     });
 
+    test('refuses p outside 0 to 100', () {
+      for (final p in [-1.0, 100.5, double.nan]) {
+        expect(
+          () => percentile([1, 2], p),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('between 0 and 100'),
+            ),
+          ),
+        );
+      }
+    });
+
     test('is NaN for no values', () {
       expect(percentile([], 90).isNaN, isTrue);
       expect(Spread.of([]).median.isNaN, isTrue);
@@ -118,6 +133,13 @@ void main() {
 
     test('keeps going while runs still move', () {
       expect(policy.check([12.0, 10.5]), WarmupState.notYet);
+    });
+
+    test('needs at least two runs to compare', () {
+      // ignore: prefer_const_constructors
+      expect(() => WarmupPolicy(minRuns: 1).check([1, 2]), throwsA(anything));
+      // ignore: prefer_const_constructors
+      expect(() => WarmupPolicy(minRuns: 0), throwsA(anything));
     });
 
     test('gives up at the limit and says so', () {

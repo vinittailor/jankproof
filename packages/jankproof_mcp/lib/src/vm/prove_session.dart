@@ -3,11 +3,23 @@ import 'dart:math' as math;
 import '../../engine.dart';
 import 'link.dart';
 
+/// What a Prove says when a warm-up replay drew no frames.
+const noFramesMessage =
+    'The app drew no frames during the replay; is it visible? Bring the '
+    'app to the front, keep the screen awake and on, then prove again.';
+
 /// Which part of a Prove is running.
-enum ProveStage { warmingUp, measuring }
+enum ProveStage {
+  /// Replaying until runs settle; not measured.
+  warmingUp,
+
+  /// Replaying the measured before/after pairs.
+  measuring,
+}
 
 /// What a finished Prove found.
 class ProveOutcome {
+  /// A finished Prove.
   const ProveOutcome({
     required this.results,
     required this.warnings,
@@ -20,6 +32,8 @@ class ProveOutcome {
   /// Things to know about the run as a whole.
   final List<String> warnings;
 
+  /// Before/after pairs replayed, including ones the replay check threw
+  /// out and replaced.
   final int pairsRun;
 }
 
@@ -28,8 +42,10 @@ class ProveOutcome {
 /// replacing pairs the replay check throws out, then compares per screen.
 ///
 /// Used by the DevTools tab and the MCP server, so both give the same
-/// answer. [LinkFailure] propagates to the caller.
+/// answer. [LinkFailure] propagates to the caller, including one with code
+/// `no_frames` when a warm-up replay draws nothing (the app is hidden).
 class ProveSession {
+  /// A Prove over [link] with [pairs] measured pairs.
   ProveSession(
     this.link, {
     this.pairs = 10,
@@ -37,8 +53,13 @@ class ProveSession {
     required this.budget,
   });
 
+  /// The app.
   final AppLink link;
+
+  /// Before/after pairs to measure (more when some are thrown out).
   final int pairs;
+
+  /// When warm-up can stop.
   final WarmupPolicy warmup;
 
   /// The budget verdicts are worded against.
@@ -48,6 +69,8 @@ class ProveSession {
 
   /// Stops after the replay that is running now.
   void cancel() => _cancel = true;
+
+  /// True once [cancel] was called.
   bool get cancelled => _cancel;
 
   /// Runs the Prove. Returns null when [cancel] was called.
@@ -58,6 +81,9 @@ class ProveSession {
     final warnings = <String>[];
     void progress(String text, double value, ProveStage stage) =>
         onProgress?.call(text, value, stage);
+    if (pairs < 1) {
+      throw ArgumentError.value(pairs, 'pairs', 'must be 1 or more');
+    }
 
     // Warm-up: replay both sides until each settles (two runs in a row
     // agree), so cold caches and first-run compilation don't skew the
@@ -86,7 +112,13 @@ class ProveSession {
       progress('Warming up: run $run ("$side")', 0, ProveStage.warmingUp);
       final r = await link.replay(rec, side: side);
       final m = RunMetrics.fromFrames(r.frames, budget());
-      history[side]!.add(m.p90Ui > m.p90Raster ? m.p90Ui : m.p90Raster);
+      final value = m.p90Ui > m.p90Raster ? m.p90Ui : m.p90Raster;
+      if (m.frameCount == 0 || value.isNaN) {
+        // Without frames there is nothing to measure, and warm-up would
+        // only run to its limit and blame an unsteady machine.
+        throw LinkFailure('no_frames', noFramesMessage);
+      }
+      history[side]!.add(value);
     }
 
     final before = <ReplayFrames>[], after = <ReplayFrames>[];

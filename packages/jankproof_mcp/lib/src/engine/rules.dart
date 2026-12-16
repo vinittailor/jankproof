@@ -1,12 +1,33 @@
 import 'frames.dart';
 
-enum BuildMode { debug, profile, release }
+/// How the app was built. Only profile builds give real timings.
+enum BuildMode {
+  /// `flutter run` (the default): unoptimised, timings look much slower.
+  debug,
 
-enum Severity { info, warning, critical }
+  /// `flutter run --profile`: optimised like release, with tooling on.
+  profile,
+
+  /// `flutter run --release`: what users get; no VM service to measure.
+  release,
+}
+
+/// How much a finding matters, lowest first.
+enum Severity {
+  /// Worth knowing; users probably don't notice.
+  info,
+
+  /// Users likely notice.
+  warning,
+
+  /// Users certainly notice, or the numbers can't be trusted.
+  critical,
+}
 
 /// One finding card. Principle 5: every finding answers What, Where, Why
 /// and what to try next.
 class Finding {
+  /// A finding card.
   const Finding({
     required this.rule,
     required this.severity,
@@ -19,10 +40,20 @@ class Finding {
 
   /// R1 to R6, or an environment check id (E1 to E3).
   final String rule;
+
+  /// How much it matters.
   final Severity severity;
+
+  /// What is wrong, in one short sentence without a full stop.
   final String what;
+
+  /// The screen it happened on, `Whole app` or `Device`.
   final String where;
+
+  /// Why it matters, with the measured numbers.
   final String why;
+
+  /// What to try next.
   final String tryNext;
 
   /// The numbers behind the finding, for the card's details.
@@ -34,13 +65,19 @@ class Finding {
 
 /// A screen change, for transition jank (R5).
 class RouteChange {
+  /// A screen change at [atMicros] to [route].
   const RouteChange({required this.atMicros, required this.route});
 
+  /// When the screen opened, on the same clock as [FrameSample.startMicros].
   final int atMicros;
+
+  /// The route name of the screen that opened.
   final String route;
 }
 
+/// Thresholds for [analyzeFrames]. The defaults suit most apps.
 class RulesPolicy {
+  /// A policy; every threshold has a default.
   const RulesPolicy({
     this.minJankyFrames = 3,
     this.minJankPct = 5,
@@ -55,9 +92,15 @@ class RulesPolicy {
   /// Below either of these a screen gets no finding: a few slow frames are
   /// normal (first frame, shader warm-up).
   final int minJankyFrames;
+
+  /// See [minJankyFrames]: the share of frames over budget, in percent.
   final double minJankPct;
 
-  final double warningJankPct, criticalJankPct;
+  /// At this share of frames over budget (percent) a finding is a warning.
+  final double warningJankPct;
+
+  /// At this share of frames over budget (percent) a finding is critical.
+  final double criticalJankPct;
 
   /// R1/R2 apply when this share of janky frames is over budget on only
   /// one thread; otherwise R3 (both).
@@ -68,6 +111,8 @@ class RulesPolicy {
 
   /// R5: janky frames within this long after a screen opens.
   final double transitionWindowMs;
+
+  /// R5: at least this many janky frames inside [transitionWindowMs].
   final int minTransitionJank;
 }
 
@@ -125,6 +170,7 @@ List<Finding> analyzeFrames(
 
 const _unknownScreen = 'this app';
 
+/// The R6 card: the app runs in Debug mode, so no timing can be trusted.
 const debugModeFinding = Finding(
   rule: 'R6',
   severity: Severity.critical,
@@ -136,7 +182,7 @@ const debugModeFinding = Finding(
       'not exist, and real jank can hide.',
   tryNext:
       'Run the app with "flutter run --profile" (on a real phone if you '
-      'can), then open this tab again.',
+      'can), then measure again.',
 );
 
 List<Finding> _screenFindings(
@@ -214,8 +260,9 @@ List<Finding> _screenFindings(
         tryNext:
             'Costly visual effects are the usual cause: Opacity, clips with '
             'anti-aliasing, BackdropFilter blur, shadows, or anything that '
-            'calls saveLayer. Run the layer test to find out which one it is '
-            'before changing code.',
+            'calls saveLayer. Find out which one it is before changing code '
+            'with a layer test: turn one effect off behind JankProof.isAfter '
+            'and prove the change, then try the next.',
         evidence: evidence,
       ),
     );
@@ -232,7 +279,8 @@ List<Finding> _screenFindings(
             'in ${rasterShare.toStringAsFixed(0)}%, and both in the rest.',
         tryNext:
             'Fix the UI thread first (heavy build work), since it delays '
-            'every frame, then run the layer test for the raster side.',
+            'every frame, then do a layer test for the raster side: turn one '
+            'effect off behind JankProof.isAfter and prove the change.',
         evidence: evidence,
       ),
     );
@@ -310,8 +358,9 @@ List<Finding> _transitionFindings(
                   'placeholder first and build the heavy parts after the '
                   'transition, or start loading data before navigating.'
             : 'The first frames of this screen are costly to draw, often '
-                  'because effects or images appear for the first time. Run '
-                  'the layer test on this screen.',
+                  'because effects or images appear for the first time. Do a '
+                  'layer test on this screen: turn one effect off behind '
+                  'JankProof.isAfter and prove the change.',
         evidence: {
           'jankyFrames': janky.length,
           'framesInWindow': inWindow.length,

@@ -78,8 +78,11 @@ class JankProofRuntime {
   /// "before" and "after" ran the same code, and Prove says so.
   int isAfterReads = 0;
 
+  /// Whether HTTP tracking was installed. [info] also checks it's still
+  /// in place (the app may have replaced `HttpOverrides.global` since).
   bool httpTracking = false;
   bool? isEmulator;
+  Future<void>? _emulatorCheck;
 
   /// Whether live frames are posted to DevTools (off in tests).
   bool postFrames = true;
@@ -94,8 +97,15 @@ class JankProofRuntime {
     frames.start();
     leaks.start();
     if (trackHttp) httpTracking = platform.installHttpTracking(readiness.begin);
-    platform.detectEmulator().then((v) => isEmulator = v);
-    _register(JankProofExtensions.info, (_) async => info());
+    _emulatorCheck = platform.detectEmulator().then((v) => isEmulator = v);
+    _register(JankProofExtensions.info, (_) async {
+      // The check is quick, but may not be done when the tab first asks.
+      await _emulatorCheck?.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
+      return info();
+    });
     _register(JankProofExtensions.recordStart, (_) => recordStart());
     _register(JankProofExtensions.recordStop, (_) async => recordStop());
     _register(
@@ -137,6 +147,14 @@ class JankProofRuntime {
     if (e.isScreen && route != null && (e.op == 'pop' || e.op == 'remove')) {
       leaks.screenClosed(route, e.route);
     }
+    // pushReplacement and friends report only didReplace, never a pop or
+    // remove for the screen they close.
+    final replaced = e.replacedObject;
+    if (e.op == 'replace' &&
+        replaced != null &&
+        RouteTracker.isScreen(replaced)) {
+      leaks.screenClosed(replaced, RouteTracker.nameOf(replaced));
+    }
   }
 
   void _postFrames(List<FrameRecord> batch) {
@@ -158,7 +176,7 @@ class JankProofRuntime {
     'screen': routes.current,
     'operation': _operation,
     'loading': readiness.pending,
-    'httpTracking': httpTracking,
+    'httpTracking': httpTracking && platform.httpTrackingActive(),
     'leakTracking': LeakWatcher.supported,
     'isAfter': isAfter,
     'window': _sizeJson(windowSize()),
@@ -192,7 +210,7 @@ class JankProofRuntime {
   Future<void> _resetApp() async {
     final scope = JankProofScope.current;
     if (scope == null) return;
-    routes.resetStacks();
+    leaks.forget(routes.resetStacks());
     await scope.restart();
   }
 
@@ -207,12 +225,21 @@ class JankProofRuntime {
     _operation = operation;
   }
 
+  /// Starts recording. A recording already running (the tab was reloaded
+  /// while it ran, for example) is thrown away and recording starts again.
   Future<Map<String, Object?>> recordStart() async {
+    if (_operation == 'recording') {
+      recorder.stop();
+      routes.hold(null);
+      _operation = null;
+    }
     _begin('recording');
+    isAfter = false;
     try {
       await _resetApp();
       await readiness.waitUntilReady();
-      _recordLogStart = routes.log.length;
+      _recordLogStart = routes.mark();
+      routes.hold(_recordLogStart);
       recorder.start();
       return {'canReset': JankProofScope.current != null};
     } catch (_) {
@@ -228,6 +255,16 @@ class JankProofRuntime {
     final duration = recorder.activeDuration;
     final inputs = recorder.stop();
     _operation = null;
+    final log = routes.since(_recordLogStart);
+    routes.hold(null);
+    if (recorder.truncated) {
+      throw JankProofRefusal(
+        'tooLong',
+        'The recording reached ${recorder.maxInputs} input events, the most '
+            'JankProof keeps, so it was stopped there. Record a shorter '
+            'scenario: 5 to 20 seconds is enough.',
+      );
+    }
     if (inputs.isEmpty) {
       throw JankProofRefusal(
         'empty',
@@ -236,7 +273,6 @@ class JankProofRuntime {
             '${recorder.seenTypes.isEmpty ? 'none' : recorder.seenTypes.keys.join(', ')}.)',
       );
     }
-    final log = routes.log.sublist(_recordLogStart);
     final recording = Recording(
       inputs: inputs,
       duration: duration,
@@ -297,7 +333,8 @@ class JankProofRuntime {
       final window = frames.open(
         binding.currentSystemFrameTimeStamp.inMicroseconds,
       );
-      final logStart = routes.log.length;
+      final logStart = routes.mark();
+      routes.hold(logStart);
       // Frames drawn while the app is loading (spinners, placeholders)
       // say nothing about its code, and how many there are depends on how
       // long loading took, so they're left out. Found on the example app
@@ -306,21 +343,28 @@ class JankProofRuntime {
       final spans = _loadingSpans = [];
       final sw = Stopwatch()..start();
       final ReplayStats stats;
+      final List<FrameRecord> list;
+      final Duration duration;
       try {
-        stats = await replayer.play(
-          recording,
-          waitUntilReady: readiness.waitUntilReady,
-          isBusy: () => readiness.isBusy,
+        try {
+          stats = await replayer.play(
+            recording,
+            waitUntilReady: readiness.waitUntilReady,
+            isBusy: () => readiness.isBusy,
+          );
+        } finally {
+          _loadingSpans = null;
+        }
+        duration = sw.elapsed;
+        await binding.endOfFrame;
+        list = await window.close(
+          binding.currentSystemFrameTimeStamp.inMicroseconds,
         );
       } finally {
-        _loadingSpans = null;
+        // A replay that failed must not keep collecting frames forever.
+        window.cancel();
       }
-      final duration = sw.elapsed;
-      await binding.endOfFrame;
-      final list = await window.close(
-        binding.currentSystemFrameTimeStamp.inMicroseconds,
-      );
-      final log = routes.log.sublist(logStart);
+      final log = routes.since(logStart);
       bool whileLoading(FrameRecord f) => spans.any(
         (s) => f.startMicros > s.$1 && (s.$2 == null || f.startMicros <= s.$2!),
       );
@@ -342,6 +386,8 @@ class JankProofRuntime {
       };
     } finally {
       _operation = null;
+      isAfter = false;
+      routes.hold(null);
     }
   }
 
