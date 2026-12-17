@@ -287,8 +287,8 @@ List<Finding> _screenFindings(
   }
 
   final streak = _longestStreak(frames, budget);
-  if (streak >= p.sustainedFrames) {
-    final seconds = streak * budget.ms / 1000;
+  if (streak.length >= p.sustainedFrames) {
+    final seconds = streak.fold(0.0, (t, f) => t + f.slowestMs) / 1000;
     findings.add(
       Finding(
         rule: 'R4',
@@ -296,14 +296,14 @@ List<Finding> _screenFindings(
         what: '${known ? screen : 'The app'} stutters without a break',
         where: where,
         why:
-            '$streak frames in a row missed the budget (about '
+            '${streak.length} frames in a row missed the budget (about '
             '${seconds.toStringAsFixed(1)} s of continuous stutter). Users '
             'see this as the screen freezing or dragging, not as a single '
             'hiccup.',
         tryNext:
             'This usually happens while scrolling or animating. Reproduce '
             'that movement, record it, and use Prove to check each fix.',
-        evidence: {'longestStreak': streak, 'budgetMs': budget.ms},
+        evidence: {'longestStreak': streak.length, 'budgetMs': budget.ms},
       ),
     );
   }
@@ -313,13 +313,16 @@ List<Finding> _screenFindings(
 String _share(double pct) =>
     pct >= 100 ? 'all of them' : '${pct.toStringAsFixed(0)}% of them';
 
-int _longestStreak(List<FrameSample> frames, FrameBudget budget) {
-  var best = 0, current = 0;
-  for (final f in frames) {
-    current = f.isJanky(budget) ? current + 1 : 0;
-    if (current > best) best = current;
+List<FrameSample> _longestStreak(List<FrameSample> frames, FrameBudget budget) {
+  var bestEnd = 0, best = 0, current = 0;
+  for (var i = 0; i < frames.length; i++) {
+    current = frames[i].isJanky(budget) ? current + 1 : 0;
+    if (current > best) {
+      best = current;
+      bestEnd = i + 1;
+    }
   }
-  return best;
+  return frames.sublist(bestEnd - best, bestEnd);
 }
 
 List<Finding> _transitionFindings(

@@ -76,6 +76,18 @@ void main() {
     expect(r4.severity, Severity.critical);
   });
 
+  test(
+    'R4: the stutter lasts as long as its frames took, not their budget',
+    () {
+      final f = analyze([
+        ...steadyFrames(100),
+        ...steadyFrames(10, ui: 90, startMicros: 100 * 8333),
+      ]);
+      final r4 = f.firstWhere((x) => x.rule == 'R4');
+      expect(r4.why, contains('about 0.9 s')); // 10 frames of 90 ms
+    },
+  );
+
   test('findings are sorted most severe first', () {
     final f = analyze([
       ...steadyFrames(400, route: '/a'),

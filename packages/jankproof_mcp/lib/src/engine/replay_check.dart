@@ -193,8 +193,12 @@ List<ReplayIssue> checkReplays(
             i,
             ReplayProblem.displayRateChanged,
             'During run ${i + 1} the screen ran at about '
-            '${m.measuredRefreshHz.round()} Hz instead of '
-            '${(1000 / typicalInterval).round()} Hz.',
+            '${m.measuredRefreshHz.round()} Hz, while the runs averaged '
+            'about ${(1000 / typicalInterval).round()} Hz, so the screen '
+            'changed speed between runs. On a computer this usually means '
+            'the app window was covered (for example by the browser with '
+            'DevTools) or not in focus; some screens also switch between '
+            '60 and 120 Hz on their own.',
           ),
         );
       }

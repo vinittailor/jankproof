@@ -80,7 +80,7 @@ class _Legend extends StatelessWidget {
         item(palette.raster, 'Raster thread (drawing)'),
         item(palette.jank, 'Over budget'),
         const Text(
-          'Coloured strip: which screen was open',
+          'Strip under the bars: which screen was open',
           style: TextStyle(fontSize: 12),
         ),
       ],

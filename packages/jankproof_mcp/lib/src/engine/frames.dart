@@ -37,6 +37,10 @@ class FrameSample {
   /// Same definition as DevTools.
   bool isJanky(FrameBudget budget) => uiMs > budget.ms || rasterMs > budget.ms;
 
+  /// The slower thread's time. Added up over frames in a row, it is about
+  /// how long they took: the threads overlap, so the slower one sets the pace.
+  double get slowestMs => uiMs > rasterMs ? uiMs : rasterMs;
+
   /// The same frame labelled with [route].
   FrameSample withRoute(String? route) => FrameSample(
     startMicros: startMicros,

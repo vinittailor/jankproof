@@ -13,6 +13,14 @@ topics:
   - profiling
   - testing
 
+screenshots:
+  - description: 'The Live view: every frame against the budget, and the details of a slow frame.'
+    path: screenshots/live.png
+  - description: 'Findings: what is slow, where, why and what to try next.'
+    path: screenshots/findings.png
+  - description: 'Prove: replays before and after in pairs and gives a verdict per screen.'
+    path: screenshots/prove.png
+
 environment:
   sdk: ^3.11.0
   flutter: ">=3.41.0"

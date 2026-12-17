@@ -4,6 +4,7 @@ import 'package:jankproof_devtools/src/live_controller.dart';
 import 'package:jankproof_devtools/src/prove_controller.dart';
 import 'package:jankproof_devtools/src/link.dart';
 import 'package:jankproof_devtools/src/ui/tabs.dart';
+import 'package:jankproof_devtools/src/ui/findings_view.dart';
 
 import 'fake_link.dart';
 
@@ -60,7 +61,7 @@ void main() {
         ),
     ]);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('/feed'), findsOneWidget);
+    expect(find.text('/feed'), findsNWidgets(2)); // chart key and table
     expect(find.text('UI thread'), findsOneWidget);
     expect(find.text('Findings (1)'), findsOneWidget);
     expect(live.frames.length, 60);
@@ -132,7 +133,10 @@ void main() {
     final (live, _) = await pumpTabs(tester, link);
     await tester.tap(find.byKey(const ValueKey('budget-chip')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('1000 ms / refresh rate'), findsOneWidget);
+    expect(
+      find.textContaining('1000 ms divided by the refresh rate'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('90 Hz: 11.11 ms per frame'));
     await tester.pumpAndSettle();
     expect(live.budget.refreshHz, 90);
@@ -141,5 +145,36 @@ void main() {
       findsOneWidget,
     );
     live.dispose();
+  });
+
+  testWidgets('a finding names its place only when the title does not', (
+    tester,
+  ) async {
+    Finding card(String what, String where) => Finding(
+      rule: 'R1',
+      severity: Severity.warning,
+      what: what,
+      where: where,
+      why: 'why',
+      tryNext: 'next',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              FindingCard(
+                finding: card('The UI thread is too slow on /a', '/a'),
+              ),
+              FindingCard(
+                finding: card('The UI thread is too slow', 'Whole app'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Screen /a'), findsNothing);
+    expect(find.text('Whole app'), findsOneWidget);
   });
 }

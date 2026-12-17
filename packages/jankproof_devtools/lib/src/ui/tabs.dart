@@ -180,16 +180,20 @@ class BudgetChip extends StatelessWidget {
       itemBuilder: (context) => [
         PopupMenuItem<double>(
           enabled: false,
-          child: Text(
-            'Budget = 1000 ms / refresh rate: the time each frame has.\n'
-            'Your app reports ${info.refreshHz.round()} Hz'
-            '${measured == null ? '' : '; frames arrive at about ${measured.round()} Hz'}'
-            '.\n\nFlutter tells an app only the rate it runs at now, not every '
-            'rate the screen supports.\nTo list those, run: adb shell dumpsys '
-            'display | grep refreshRate\nA 90 or 120 Hz phone may still run '
-            'your app at 60 Hz. On some phones an app must ask for the higher '
-            'rate\n(for example with the flutter_displaymode package).',
-            style: const TextStyle(fontSize: 12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Text(
+              'The budget is the time each frame has: 1000 ms divided by the '
+              'refresh rate. Your app reports ${info.refreshHz.round()} Hz'
+              '${measured == null ? '' : ', and frames arrive at about ${measured.round()} Hz'}'
+              '.\n\nFlutter tells an app only the rate it runs at now, not '
+              'every rate the screen supports. A 90 or 120 Hz phone may still '
+              'run your app at 60 Hz, and some phones only switch when the app '
+              'asks (for example with the flutter_displaymode package). To '
+              'list the rates on Android, run:\nadb shell dumpsys display | '
+              'grep refreshRate',
+              style: const TextStyle(fontSize: 12),
+            ),
           ),
         ),
         const PopupMenuDivider(),

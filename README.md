@@ -16,6 +16,20 @@ Find jank in your Flutter app, see which code causes it, and prove your fix work
 
 > Frames are 46% faster (p90 UI time from 11.86 ms to 6.85 ms). Based on 10 before/after pairs: 10 faster, 0 slower.
 
+## What it looks like
+
+**Live:** every frame against your display's budget. Click a slow frame to see which of your functions ran during it.
+
+![The Live view: a frame chart with slow frames in red, and the details of one slow frame](packages/jankproof/screenshots/live.png)
+
+**Findings:** what is slow, where, why, and what to try next.
+
+![The Findings view: cards that say what is slow, where, why and what to try](packages/jankproof/screenshots/findings.png)
+
+**Prove:** the result of replaying the example app's list before and after its fix, 10 times each.
+
+![A Prove result: the list's slowest frames became 96% faster, 10 of 10 pairs](packages/jankproof/screenshots/prove.png)
+
 ## Packages
 
 | Package | For | |
@@ -62,6 +76,22 @@ claude mcp add --transport stdio --scope project jankproof -- dart run jankproof
 - Every replay is checked against the recording: same screens opened, no touch before the screen finished loading, a steady display rate. Pairs that fail are replaced or the comparison is refused.
 - "Where in your code" comes from the Dart VM's CPU samples taken during the selected frame.
 - Release builds contain no JankProof code.
+
+### Why at least 6 pairs?
+
+Each pair comes out "faster" or "slower". If your change did nothing, each pair would still land one way or the other by chance, like a coin toss. JankProof only counts a result when that much agreement would happen by luck less than 5% of the time (a two-sided sign test, p < 0.05). Below 6 pairs, even a perfect result can't get there:
+
+| Pairs, all agreeing | Chance of that by luck |
+| :--- | :--- |
+| 3 | 25% (1 in 4) |
+| 4 | 12.5% (1 in 8) |
+| 5 | 6.25% (1 in 16) |
+| 6 | 3.1% (1 in 32) |
+| 10 | 0.2% (1 in 512) |
+
+With 6 pairs, every pair has to agree. With 10, one pair may disagree and the result still counts. A change also has to be at least 3% to count.
+
+Prove takes longer with more pairs and with a longer recording, so record only the part you want to fix: a 5-second recording is much quicker to prove than a 15-second one.
 
 ## Repository
 

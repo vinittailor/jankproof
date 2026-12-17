@@ -223,9 +223,10 @@ ProveResult prove({
   ];
   if (kept.length < policy.minPairs) {
     return refuse(
-      'Only ${kept.length} before/after pairs are usable and at least '
+      'Only ${kept.length} before/after '
+      '${kept.length == 1 ? 'pair is' : 'pairs are'} usable and at least '
       '${policy.minPairs} are needed. '
-      '${issues.isEmpty ? 'Run more pairs.' : '${issues.first.message} Keep the app window visible and the machine idle, then run again.'}',
+      '${issues.isEmpty ? 'Run more pairs.' : '${issues.first.message} Keep the app on screen and uncovered (on a computer, put it beside the browser, not behind it), keep the machine idle, then run again.'}',
       used: kept.length,
     );
   }

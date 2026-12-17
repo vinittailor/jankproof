@@ -187,8 +187,10 @@ class _ProveStep extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text(
-              'Leave the app window visible and the machine idle while it '
-              'runs. Each pair replays your recording twice.',
+              'While it runs, keep the app on screen and uncovered: on a '
+              'computer, put the app window beside this browser, not behind '
+              'it. Keep the machine idle. Each pair replays your recording '
+              'twice.',
             ),
           ),
       ],

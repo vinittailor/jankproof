@@ -64,12 +64,11 @@ class FindingCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(finding.what, style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${finding.where}  ·  ${finding.rule}',
-                      style: theme.textTheme.bodySmall,
-                    ),
+                    Text(finding.what, style: theme.textTheme.titleMedium),
+                    if (!finding.what.contains(finding.where)) ...[
+                      const SizedBox(height: 2),
+                      Text(finding.where, style: theme.textTheme.bodySmall),
+                    ],
                     const SizedBox(height: 8),
                     _Labelled('Why', finding.why),
                     const SizedBox(height: 6),

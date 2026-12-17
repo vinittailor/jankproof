@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jankproof_devtools/src/ui/frame_chart.dart';
+import 'package:jankproof_devtools/src/ui/palette.dart';
 import 'package:jankproof_mcp/engine.dart';
 
 void main() {
@@ -192,5 +193,55 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.textContaining('No CPU samples are left'), findsOneWidget);
+  });
+
+  testWidgets('a stutter is as long as its slow frames took', (tester) async {
+    final slow = [
+      for (final ui in [4.0, 26.0, 95.0, 4.0])
+        FrameSample(startMicros: (ui * 1000).round(), uiMs: ui, rasterMs: 2),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: FrameDetails(
+              frames: slow,
+              index: 1,
+              budget: budget,
+              onClose: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('Part of 2 over-budget frames'), findsOneWidget);
+    expect(find.textContaining('a stutter of about 121 ms'), findsOneWidget);
+  });
+
+  test('each screen keeps one colour, in the order screens first appear', () {
+    const palette = JankPalette.dark;
+    final colors = screenColors(frames, palette);
+    expect(colors['/'], palette.screens[0]);
+    expect(colors['/detail'], palette.screens[1]);
+    // The same colours when only /detail frames are on screen.
+    expect(screenColors(frames.sublist(300), palette), {
+      '/detail': palette.screens[0],
+    });
+    expect(colors.length, 2);
+  });
+
+  testWidgets('the key names the screens in view', (tester) async {
+    final chart = await pump(tester);
+    // Following live: only /detail frames are in view.
+    expect(find.text('/detail'), findsOneWidget);
+    expect(find.text('/'), findsNothing);
+    chart.pan(-200);
+    await tester.pump();
+    expect(find.text('/'), findsOneWidget);
+  });
+
+  test('time labels get more digits rather than repeat', () {
+    expect(axisLabels([0, 1.0, 2.0]), ['0.0 s', '1.0 s', '2.0 s']);
+    expect(axisLabels([9.58, 9.64, 9.7]), ['9.58 s', '9.64 s', '9.70 s']);
   });
 }

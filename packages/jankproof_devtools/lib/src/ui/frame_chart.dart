@@ -153,6 +153,7 @@ class FrameChartState extends State<FrameChart> {
     final palette = JankPalette.of(context);
     final begin = _begin, end = _end;
     final shown = _f.sublist(begin, end);
+    final colors = screenColors(_f, palette);
     final selected = _selectedIndex;
     final len = _f.length;
 
@@ -241,6 +242,7 @@ class FrameChartState extends State<FrameChart> {
                           budget: widget.budget,
                           ink: ink,
                           palette: palette,
+                          screenColors: colors,
                           selected: selected == null ? null : selected - begin,
                           firstStart: len == 0 ? 0 : _f.first.startMicros,
                         ),
@@ -262,6 +264,31 @@ class FrameChartState extends State<FrameChart> {
               onMove: (newEnd) => setState(() => _setEnd(newEnd)),
             ),
           ),
+        if (shown.any((f) => f.route != null))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_FramePainter.gutter, 8, 0, 0),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('Screens:', style: TextStyle(fontSize: 12)),
+                for (final e in colors.entries)
+                  if (shown.any((f) => f.route == e.key))
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(width: 10, height: 10, color: e.value),
+                        const SizedBox(width: 4),
+                        Text(
+                          e.key ?? 'Before the first screen',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+              ],
+            ),
+          ),
         if (selected != null)
           FrameDetails(
             frames: _f,
@@ -276,6 +303,39 @@ class FrameChartState extends State<FrameChart> {
       ],
     );
   }
+}
+
+/// One colour per screen, in the order screens first appear in [frames],
+/// so a screen keeps its colour while you move through time.
+@visibleForTesting
+Map<String?, Color> screenColors(
+  List<FrameSample> frames,
+  JankPalette palette,
+) {
+  final colors = <String?, Color>{};
+  for (final f in frames) {
+    colors.putIfAbsent(
+      f.route,
+      () => palette.screens[colors.length % palette.screens.length],
+    );
+  }
+  return colors;
+}
+
+/// Labels for the time axis: one decimal, or more when two neighbours
+/// would otherwise read the same.
+@visibleForTesting
+List<String> axisLabels(List<double> seconds) {
+  var labels = <String>[];
+  for (var digits = 1; digits <= 3; digits++) {
+    labels = [for (final t in seconds) '${t.toStringAsFixed(digits)} s'];
+    var distinct = true;
+    for (var i = 1; i < labels.length; i++) {
+      if (labels[i] == labels[i - 1]) distinct = false;
+    }
+    if (distinct) break;
+  }
+  return labels;
 }
 
 /// What the chart shows, in words, for screen readers.
@@ -531,6 +591,7 @@ class _FrameDetailsState extends State<FrameDetails> {
 
     // How many over-budget frames in a row this one belongs to.
     var run = 0;
+    var stutterMs = 0.0;
     if (over) {
       var a = index, b = index;
       while (a > 0 && frames[a - 1].isJanky(budget)) {
@@ -540,6 +601,9 @@ class _FrameDetailsState extends State<FrameDetails> {
         b++;
       }
       run = b - a + 1;
+      for (var i = a; i <= b; i++) {
+        stutterMs += frames[i].slowestMs;
+      }
     }
 
     String ms(double v) => '${v.toStringAsFixed(2)} ms';
@@ -652,7 +716,7 @@ class _FrameDetailsState extends State<FrameDetails> {
             if (run > 1)
               Text(
                 'Part of $run over-budget frames in a row: users see this '
-                'as a stutter of about ${(run * limit).round()} ms.',
+                'as a stutter of about ${stutterMs.round()} ms.',
               ),
             for (final a in advice)
               Padding(
@@ -730,11 +794,11 @@ class _CodeSection extends StatelessWidget {
               children
                 ..add(
                   Text(
-                    'None of the ${c.samples} CPU samples taken during this '
-                    'frame were in your own code. The time went to Flutter '
-                    'itself, usually because of what your widgets ask for '
-                    '(a large layout, many widgets rebuilt). Most samples were '
-                    'in:',
+                    '${c.samples == 1 ? 'The one CPU sample taken during this frame was not' : 'None of the ${c.samples} CPU samples taken during this frame were'} '
+                    'in your own code. The time went to Flutter itself, '
+                    'usually because of what your widgets ask for (a large '
+                    'layout, many widgets rebuilt). '
+                    '${c.samples == 1 ? 'It was' : 'Most samples were'} in:',
                   ),
                 )
                 ..addAll([
@@ -829,6 +893,7 @@ class _FramePainter extends CustomPainter {
     required this.budget,
     required this.ink,
     required this.palette,
+    required this.screenColors,
     required this.selected,
     required this.firstStart,
   });
@@ -842,6 +907,7 @@ class _FramePainter extends CustomPainter {
   final FrameBudget budget;
   final Color ink;
   final JankPalette palette;
+  final Map<String?, Color> screenColors;
   final int? selected;
   final int firstStart;
 
@@ -890,7 +956,6 @@ class _FramePainter extends CustomPainter {
       _text(canvas, '${v.round()} ms', Offset(gutter - 4, gy - 6), right: true);
     }
 
-    final screens = <String?, Color>{};
     for (var i = 0; i < frames.length; i++) {
       final f = frames[i];
       final x = gutter + i * slot;
@@ -915,10 +980,7 @@ class _FramePainter extends CustomPainter {
           Paint()..color = palette.jank,
         );
       }
-      final color = screens.putIfAbsent(
-        f.route,
-        () => palette.screens[screens.length % palette.screens.length],
-      );
+      final color = screenColors[f.route] ?? palette.screens.first;
       canvas.drawRect(
         Rect.fromLTWH(x, chartH + 4, math.max(slot, 1), _strip),
         Paint()..color = color,
@@ -928,13 +990,19 @@ class _FramePainter extends CustomPainter {
     // Time axis: seconds since the first kept frame.
     if (frames.isNotEmpty) {
       final labels = math.max(2, (plotW / 110).floor());
+      final at = [
+        for (var k = 0; k < labels; k++)
+          (k * (frames.length - 1) / math.max(labels - 1, 1)).round(),
+      ];
+      final text = axisLabels([
+        for (final i in at) (frames[i].startMicros - firstStart) / 1e6,
+      ]);
       for (var k = 0; k < labels; k++) {
-        final i = (k * (frames.length - 1) / math.max(labels - 1, 1)).round();
-        final t = (frames[i].startMicros - firstStart) / 1e6;
+        final i = at[k];
         final x = gutter + i * slot;
         _text(
           canvas,
-          '${t.toStringAsFixed(1)} s',
+          text[k],
           Offset(k == labels - 1 && i > 0 ? x + slot : x, chartH + _strip + 6),
           right: k == labels - 1 && i > 0,
         );
