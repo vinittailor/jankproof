@@ -1,6 +1,6 @@
 # Roadmap: JankProof
 
-*Last updated: 2026-12-16. The plan from today to the finished product. Product details: `CONTEXT.md`. Reasons: `DECISIONS.md`. Current position: `HANDOFF.md`.*
+*Last updated: 2026-12-17. The plan from today to the finished product. Product details: `CONTEXT.md`. Reasons: `DECISIONS.md`. Current position: `HANDOFF.md`.*
 
 ## The end product
 
@@ -36,7 +36,7 @@ Throwaway prototype, kept outside this repository (results in `docs/SPIKE_RESULT
 
 **Exit test:** the empty extension tab shows up in DevTools for the example app. **Passed 2026-12-06** (maintainer confirmed: "jankproof" tab, "Connected to your app").
 
-### Phase 2: v0.1 on pub.dev (the first public release) (IN PROGRESS)
+### Phase 2: v0.1 on pub.dev (the first public release) (PUBLISHED 2026-12-17; exit test still to run)
 1. [x] Plain-Dart engine with unit tests: statistics, paired comparison, automatic warm-up, outlier flags, replay check, rules R1–R6, verdict wording. Done 2026-12-06; now in `packages/jankproof_mcp/lib/src/engine/`.
 2. [x] App-side package: frame timings, `NavigatorObserver`, record/replay, leak tracking via `FlutterMemoryAllocations`, all stripped in release builds. Done 2026-12-06 (28 tests; verified end to end on Windows; release build checked).
 3. DevTools tab: **Live** view, **Findings** view (including the layer test), **Prove** view. Live, Findings and Prove done 2026-12-06 (Prove verified end to end on Windows and on a real Android phone 2026-12-14); layer test still to do.

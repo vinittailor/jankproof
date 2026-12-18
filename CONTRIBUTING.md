@@ -70,6 +70,8 @@ Push-Location packages/jankproof_devtools; dart run devtools_extensions build_an
 
 Build with the same Flutter version CI uses (`FLUTTER_VERSION` in `.github/workflows/ci.yaml`), or the compiled output may differ.
 
+If `git status` then shows files under `packages/jankproof/extension/devtools/build/` as deleted (fonts, logos, `manifest.json`), the web build was stale and skipped its assets. Delete `packages/jankproof_devtools/build/` and run the rebuild again.
+
 To try it in DevTools: run `example/` in profile mode and open the DevTools link it prints.
 
 ## Principles

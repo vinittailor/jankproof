@@ -1,5 +1,5 @@
 name: jankproof
 issueTracker: https://github.com/vinittailor/jankproof/issues
-version: 0.1.0
+version: 0.1.1
 materialIconCodePoint: '0xf07ce' # Icons.troubleshoot (a magnifier over a graph: finding jank)
 requiresConnection: true

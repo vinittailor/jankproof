@@ -1,3 +1,7 @@
+## 0.1.1
+
+- An info button next to the chart's legend and a frame's UI and raster times explains what the UI and raster threads are, and why waiting for an API doesn't slow frames while decoding its reply can.
+
 ## 0.1.0
 
 First release.

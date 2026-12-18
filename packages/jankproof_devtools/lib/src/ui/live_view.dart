@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../live_controller.dart';
 import 'frame_chart.dart';
 import 'palette.dart';
+import 'threads_help.dart';
 
 /// Frame chart plus the per-screen table.
 class LiveView extends StatelessWidget {
@@ -75,9 +76,11 @@ class _Legend extends StatelessWidget {
     final palette = JankPalette.of(context);
     return Wrap(
       spacing: 16,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         item(palette.ui, 'UI thread (your Dart code)'),
         item(palette.raster, 'Raster thread (drawing)'),
+        const ThreadsHelpButton(),
         item(palette.jank, 'Over budget'),
         const Text(
           'Strip under the bars: which screen was open',

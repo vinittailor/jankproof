@@ -46,9 +46,9 @@ Do these in order. Steps 1 to 3 must be done **before the first release tag is p
    With 1 required approval and a single maintainer, the maintainer's own pull requests need the bypass to merge. Either keep **Repository admin** on the bypass list, or set required approvals to `0` until there is a second maintainer.
 
 5. **General** (Settings, General):
-   - Description: `Find jank in your Flutter app, see which code causes it, and prove your fix worked by replaying the same interaction before and after.`
+   - Description: `Flutter DevTools extension that finds jank, shows the code behind each slow frame, and proves a fix worked by replaying the same interaction before and after. Includes an MCP server so AI coding assistants can do the same.`
    - Website: `https://pub.dev/packages/jankproof`
-   - Topics: `flutter`, `dart`, `devtools`, `performance`, `jank`, `mcp`
+   - Topics: `flutter`, `dart`, `flutter-devtools`, `devtools-extension`, `flutter-performance`, `performance`, `jank`, `profiling`, `frame-rate`, `performance-testing`, `mcp`, `mcp-server`, `model-context-protocol`, `developer-tools`
 
    (Description, website and topics are edited with the gear icon next to "About" on the repository's main page.)
    - Pull Requests: allow **squash merging** only (untick merge commits and rebase merging).

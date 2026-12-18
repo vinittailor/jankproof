@@ -59,6 +59,7 @@ flutter analyze --fatal-infos
 (cd packages/jankproof_mcp && dart run tool/sample_verdicts.dart)   # print sample verdict wording
 
 # Rebuild the DevTools tab into the published package (after any change in packages/jankproof_devtools/)
+# If git status then shows build/ assets as deleted, delete packages/jankproof_devtools/build and rebuild.
 (cd packages/jankproof_devtools && dart run devtools_extensions build_and_copy --source=. --dest=../jankproof/extension/devtools && dart run devtools_extensions validate --package=../jankproof)
 
 # Against a running profile app (example/ started with flutter run --profile)

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:jankproof_mcp/engine.dart';
 
 import 'palette.dart';
+import 'threads_help.dart';
 
 /// UI and raster time per frame against the budget line, with a ms axis,
 /// a time axis and a strip showing which screen was open.
@@ -697,9 +698,14 @@ class _FrameDetailsState extends State<FrameDetails> {
             ),
             Wrap(
               runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 value('UI', f.uiMs, palette.ui, uiOver),
                 value('Raster', f.rasterMs, palette.raster, rasterOver),
+                const Padding(
+                  padding: EdgeInsets.only(right: 20),
+                  child: ThreadsHelpButton(),
+                ),
                 Text(
                   'Budget ${ms(limit)} (${budget.refreshHz.round()} Hz)',
                   style: const TextStyle(fontSize: 12),

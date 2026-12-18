@@ -5,6 +5,7 @@ import 'package:jankproof_devtools/src/prove_controller.dart';
 import 'package:jankproof_devtools/src/link.dart';
 import 'package:jankproof_devtools/src/ui/tabs.dart';
 import 'package:jankproof_devtools/src/ui/findings_view.dart';
+import 'package:jankproof_devtools/src/ui/threads_help.dart';
 
 import 'fake_link.dart';
 
@@ -48,6 +49,10 @@ void main() {
   }
 
   testWidgets('Live shows the chart and the per-screen table', (tester) async {
+    // A desktop-sized DevTools window; 800 x 600 leaves the table off screen.
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final link = FakeLink();
     final (live, _) = await pumpTabs(tester, link);
     expect(find.textContaining('No frames yet'), findsOneWidget);
@@ -64,6 +69,7 @@ void main() {
     expect(find.text('/feed'), findsNWidgets(2)); // chart key and table
     expect(find.text('UI thread'), findsOneWidget);
     expect(find.text('Findings (1)'), findsOneWidget);
+    expect(find.byType(ThreadsHelpButton), findsOneWidget); // in the legend
     expect(live.frames.length, 60);
     live.dispose(); // stops its refresh timer before the test ends
   });
@@ -145,6 +151,23 @@ void main() {
       findsOneWidget,
     );
     live.dispose();
+  });
+
+  testWidgets('the help button explains UI, raster and slow APIs', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: ThreadsHelpButton())),
+    );
+    expect(find.text('UI thread: your Dart code'), findsNothing);
+    await tester.tap(find.byTooltip('What UI and raster mean'));
+    await tester.pumpAndSettle();
+    expect(find.text('UI thread: your Dart code'), findsOneWidget);
+    expect(find.text('Raster thread: drawing'), findsOneWidget);
+    expect(find.text('What about a slow API?'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    expect(find.text('UI thread: your Dart code'), findsNothing);
   });
 
   testWidgets('a finding names its place only when the title does not', (
