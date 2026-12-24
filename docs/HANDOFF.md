@@ -1,6 +1,6 @@
 # Session handoff
 
-*Last updated: 2026-12-18. The short "where we stopped" note. Update it at the end of any session that changes what's pending.*
+*Last updated: 2026-12-24. The short "where we stopped" note. Update it at the end of any session that changes what's pending.*
 
 ## 1. Status
 
@@ -13,7 +13,9 @@
 - **Chart fixes (2026-12-17), from the owner's DevTools screenshots:** each screen keeps one colour in the strip under the bars (colours used to be handed out again for every view, so a screen could change colour while scrolling) and a key names them; time labels get a second decimal instead of repeating ("9.6 s" twice); the budget menu text wraps cleanly; a finding names its screen only when the title doesn't.
 - **Screenshots (2026-12-17):** Live and Findings from the owner's DevTools session, in `packages/jankproof/screenshots/` (pubspec `screenshots:` and the READMEs). They predate two wording fixes ("Unnamed screen" in the key, "None of the 1 CPU samples"). A Prove screenshot was added the same day.
 - **Prove on Windows (2026-12-17):** the owner's first Prove from DevTools was refused: runs switched between about 60 and 120 Hz (7 pairs thrown out), most likely because the browser covered the app window. The messages now say to keep the app beside the browser, and "1 pairs" reads "1 pair". With the app beside the browser, the next Prove passed: "Fixed", p90 UI time 51.26 ms to 2.16 ms, 10 of 10 pairs (Windows, 120 Hz).
-- **UI and raster help (2026-12-18, not released yet):** an info button (`lib/src/ui/threads_help.dart`) in the chart legend and in a frame's details opens a short explanation of the UI and raster threads and of slow APIs (waiting doesn't slow frames; decoding the reply on the UI thread can). Asked for by the owner so beginners understand the terms. Goes into 0.1.1. The first rebuild after it lost the tab's assets (stale web build); a clean rebuild fixed it, and CONTRIBUTING and AGENTS now say how.
+- **0.1.1 published 2026-12-19** (`jankproof` only; `jankproof_mcp` stays 0.1.0): the first release published by GitHub Actions. The owner pushed `2aae749` (CI green), created the GitHub release `jankproof-v0.1.1` on github.com, and the Publish run passed; pub.dev shows 0.1.1 at 16:12 UTC. Automatic publishing works end to end.
+- **UI and raster help (2026-12-18, in 0.1.1):** an info button (`lib/src/ui/threads_help.dart`) in the chart legend and in a frame's details opens a short explanation of the UI and raster threads and of slow APIs (waiting doesn't slow frames; decoding the reply on the UI thread can). Asked for by the owner so beginners understand the terms. Goes into 0.1.1. The first rebuild after it lost the tab's assets (stale web build); a clean rebuild fixed it, and CONTRIBUTING and AGENTS now say how.
+- **Launch blog live (2026-12-24):** https://dev.to/vinittailor/how-to-find-jank-in-a-flutter-app-and-prove-your-fix-worked-55g5 (cover from `marketing/projects/jankproof/launch/cover/`). Still to post, after the holidays: LinkedIn with the launch video, X, Bluesky, Reddit r/FlutterDev, then Hashnode and Medium copies pointing back to Dev.to. All texts are in `marketing/projects/jankproof/launch/` (outside the repo).
 - **Logo (2026-12-16):** in the tab's header (light and dark), the page icon and the READMEs. DevTools' own tab bar only accepts Material icons, so it keeps `Icons.troubleshoot`.
 - Repository hardening (2026-12-15): actions pinned by commit SHA, CI check that the committed tab matches its source, publish workflow checks the tag is on `main` and runs analyze and tests before publishing, release-note categories, public `AGENTS.md` for contributors' assistants, `ai/` folder and `llms.txt` for people using JankProof with an AI assistant.
 
